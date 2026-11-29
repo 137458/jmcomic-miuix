@@ -46,9 +46,9 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.jm3.app.miuix.ui.components.overlayDialogMaxWidth
-import com.jm3.app.miuix.ui.coui.component.CouiDialogSecondaryButton
 import com.jm3.app.miuix.ui.coui.component.CouiLinearProgressBar
 import com.jm3.app.miuix.ui.coui.component.couiContourSurface
+import com.jm3.app.miuix.ui.coui.component.couiDestructiveSecondaryAction
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
 import com.jm3.app.miuix.ui.coui.component.couiDialogSurfaceColor
 import com.jm3.app.miuix.ui.coui.component.couiPressable
@@ -534,6 +534,55 @@ private fun CouiUpdateAvailableDialog(
     val notesCardShape = remember { CouiShape(18.dp, 3f) }
     val couiNotesStyle = rememberCouiMarkdownNotesStyle()
 
+    val destructiveColor = CouiDialogDefaults.themeColors(dark).destructive
+    val actionRows = buildList {
+        add(
+            listOf(
+                CouiDialogAction(
+                    text = plan.primaryText,
+                    onClick = { if (release.apk != null) onDownload() else onOpenRelease() },
+                    enabled = !downloading,
+                    style = CouiDialogActionStyle.Primary,
+                    colors = CouiDialogDefaults.primaryActionColors(colors.accent),
+                ),
+            ),
+        )
+        add(
+            buildList {
+                if (plan.showCancelDownload) {
+                    add(
+                        couiDestructiveSecondaryAction(
+                            text = "取消下载",
+                            destructiveColor = destructiveColor,
+                            dark = dark,
+                            hasMaterial = hasMaterial,
+                            onClick = { onCancelDownload?.invoke() },
+                        ),
+                    )
+                }
+                add(
+                    CouiDialogAction(
+                        text = plan.dismissText,
+                        onClick = onDismiss,
+                    ),
+                )
+            },
+        )
+        if (plan.showIgnore) {
+            add(
+                listOf(
+                    couiDestructiveSecondaryAction(
+                        text = "忽略此版本",
+                        destructiveColor = destructiveColor,
+                        dark = dark,
+                        hasMaterial = hasMaterial,
+                        onClick = { onIgnore?.invoke(release.version) },
+                    ),
+                ),
+            )
+        }
+    }
+
     CouiDialog(
         visible = show,
         title = "发现新版本",
@@ -541,25 +590,7 @@ private fun CouiUpdateAvailableDialog(
         dark = dark,
         material = dialogMaterial,
         onDismissRequest = onDismiss,
-        confirmAction = CouiDialogAction(
-            text = plan.primaryText,
-            onClick = { if (release.apk != null) onDownload() else onOpenRelease() },
-            enabled = !downloading,
-            style = CouiDialogActionStyle.Primary,
-            colors = CouiDialogDefaults.primaryActionColors(colors.accent),
-        ),
-        neutralAction = if (plan.showCancelDownload) {
-            CouiDialogAction(
-                text = "取消下载",
-                onClick = { onCancelDownload?.invoke() },
-            )
-        } else {
-            null
-        },
-        dismissAction = CouiDialogAction(
-            text = plan.dismissText,
-            onClick = onDismiss,
-        ),
+        actionRows = actionRows,
     ) {
         Column(
             modifier = Modifier
@@ -662,17 +693,7 @@ private fun CouiUpdateAvailableDialog(
                     )
                 }
             }
-            if (plan.showIgnore) {
-                Spacer(modifier = Modifier.height(12.dp))
-                CouiDialogSecondaryButton(
-                    text = "忽略此版本",
-                    contentColor = CouiDialogDefaults.themeColors(dark).destructive,
-                    hasMaterial = hasMaterial,
-                    onClick = { onIgnore?.invoke(release.version) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (plan.showProgress || plan.hasNotes || plan.showIgnore) {
+            if (plan.showProgress || plan.hasNotes) {
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }

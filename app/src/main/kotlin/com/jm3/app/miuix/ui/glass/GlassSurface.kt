@@ -18,7 +18,8 @@ import com.jm3.app.miuix.ui.effect.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
-import top.yukonga.miuix.kmp.blur.highlight.Highlight
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.edgeStroke
 
 /**
  * 玻璃表面的角色：决定「理想形态」——磨砂半径、折射带、边缘高光、底衬不透明度、采样余量，
@@ -243,7 +244,7 @@ internal fun Modifier.glassSurface(
     requested: FloatingBottomBarMode = FloatingBottomBarMode.LiquidGlass,
     tier: GlassTier? = null,
     liquidScrimAlpha: Float? = null,
-    highlight: (() -> Highlight?)? = { glassEdgeHighlight },
+    highlight: (() -> EdgeStroke?)? = { glassEdgeHighlight },
     borderColor: Color? = null,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
@@ -272,7 +273,7 @@ internal fun Modifier.glassSurface(
         }
     }
 
-    return drawBackdrop(
+    val backdropModifier = drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
@@ -286,12 +287,16 @@ internal fun Modifier.glassSurface(
                 )
             }
         },
-        highlight = if (plan.highlightAlpha > 0f && highlight != null) {
-            { highlight.invoke()?.copy(alpha = plan.highlightAlpha) }
-        } else {
-            null
-        },
         layerBlock = layerBlock,
         onDrawSurface = { drawRect(scrim) },
     )
+    return if (plan.highlightAlpha > 0f && highlight != null) {
+        backdropModifier.edgeStroke(
+            shape = shape,
+            stroke = highlight,
+            alpha = { plan.highlightAlpha },
+        )
+    } else {
+        backdropModifier
+    }
 }

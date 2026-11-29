@@ -192,7 +192,7 @@
 
 1. **依赖版本单一真源**：版本号集中定义于 `gradle/libs.versions.toml`，模块 `build.gradle.kts` 内禁止出现依赖字面版本号。`versionCode = 20000` 与 `versionName = "2.0.0"`（`app/build.gradle.kts:47-48`）仍为模块内字面量，改动须同步 CHANGELOG 与 Git tag。新增依赖须同步核对许可证与 R8 规则。
 2. **单向模块依赖**：只允许 `:app` 依赖 `:core`（`app/build.gradle.kts:107`），禁止反向依赖。`:core` 保持 Java 17（`core/build.gradle.kts:13-14`），`:app` 用 Java 21（`app/build.gradle.kts:86-87`）。
-3. **SDK 坐标与传输安全矩阵**：固定 `compileSdkVersion("android-37.0")`（`app/build.gradle.kts:40`）、`minSdk = 31`（`:45`）、`targetSdk = 36`（`:46`）。下限受 `COUI-Kit 0.0.1-alpha12` 元数据强制约束，调整前先核对依赖矩阵。
+3. **SDK 坐标与传输安全矩阵**：固定 `compileSdkVersion("android-37.2")`（`app/build.gradle.kts:40`）、`minSdk = 31`（`:45`）、`targetSdk = 36`（`:46`）。下限受 `COUI-Kit 0.0.1-alpha20`（`>=37.1`）与 `Miuix 0.9.5-rc02`（`>=37.2`）元数据强制约束，调整前先核对依赖矩阵。
 4. **明文流量禁用**：`AndroidManifest.xml:25` 声明 `android:usesCleartextTraffic="false"`。应用内更新下载拒绝非 HTTPS 与 3xx 降级重定向（`UpdateDownloader.kt:337-338`、`:362-363`）。`data_extraction_rules.xml`（`AndroidManifest.xml:23`）排除敏感 DataStore 备份迁移。
 5. **Release 混淆与压缩**：`release` 强制开启 `isMinifyEnabled` 与 `isShrinkResources`（`app/build.gradle.kts:64-65`），规则维护于 `app/proguard-rules.pro`。新增反射式依赖必须实测 Release 包。
 6. **签名安全边界**：Release 签名从 `local.properties` 读取四键（`app/build.gradle.kts:12-17`、`:69`）。四键缺失时回退调试签名；四键齐全但 keystore 文件不存在时配置期直接抛 `GradleException`（`:24-30`）。密钥、口令与 Cookie 严禁入库。
@@ -206,7 +206,7 @@
 
 ### 5.1 双皮肤组件边界
 
-- 皮肤按界面风格分工：HyperOS 用 `Miuix`，ColorOS 用 `COUI-Kit`（`io.github.itoseo:coui:0.0.1-alpha12`，`app/build.gradle.kts:133`，入口 `ui/coui/theme/CouiTheme.kt`）。禁止跨皮肤混用页面骨架与卡片组件。
+- 皮肤按界面风格分工：HyperOS 用 `Miuix`，ColorOS 用 `COUI-Kit`（`io.github.itoseo:coui:0.0.1-alpha20`，`app/build.gradle.kts:133`，入口 `ui/coui/theme/CouiTheme.kt`）。禁止跨皮肤混用页面骨架与卡片组件。
 - COUI 页面只允许从 Miuix 借图标组合件与 `SnackbarHostState` 等库内缺件，禁止全仓引入 `androidx.compose.material3`。
 - 两套皮肤的圆角与颜色统一取自 `LocalSkin`（`ui/skin/SkinTokens.kt:201`）：HyperOS 卡片圆角 `16 dp`、控件 `12 dp`（`:63-64`）；ColorOS 卡片圆角 `18 dp`、控件 `14 dp`（`:174-175`）。
 
@@ -224,7 +224,7 @@
 - 跨屏交互件同类收口：复制文本统一走 `copyTextToClipboard`（`ui/ClipboardActions.kt:28`，调用点 `ui/album/AlbumDetailScaffold.kt:195`、`ui/coui/page/CouiUpdateScreen.kt:214`），成败文案由 `clipboardCopyMessage`（`:17`）按 `writeClipboardText`（`:43`）的真实结果给出。禁止各屏先弹成功再写。
 - 资料页草稿与脏键集合收进 `ProfileDraftState`（`ui/ProfileDraftState.kt:18`）与 `ProfileDraftStateSaver`（`:77`），由 `ui/profile/ProfileScaffold.kt:229` 的共享骨架持有一份。
 - 两皮肤各自的 `ProfileScreen` 与 `CouiProfileScreen` 只调 `rememberProfileScaffoldState`（`ui/ProfileScreen.kt:57`、`ui/coui/page/CouiProfileScreen.kt:106`）。
-- Miuix `0.9.4` 实测基线：`CardDefaults.InsideMargin` 默认为 `0 dp`，弹窗水平内边距为 `24 dp`，调用方勿叠加重复水平边距。圆角裁切与描边优先用 `squircleClip`、`squircleBorder` 与 `squircleSurface`。
+- Miuix `0.9.5-rc02` 实测基线：`CardDefaults.InsideMargin` 默认为 `0 dp`，弹窗水平内边距为 `24 dp`，调用方勿叠加重复水平边距。圆角裁切与描边优先用 `squircleClip`、`squircleBorder` 与 `squircleSurface`，玻璃高光与传感器倾斜从 `miuix-material`（`EdgeStroke` / `Modifier.edgeStroke` / `rememberDeviceTilt`）取用。
 
 ### 5.3 阅读器手势与解码管线
 
@@ -390,7 +390,7 @@
     - `glass/` 15、`coui/` 38、`ui/` 直属 12、`effect/` 2、`route/` 1、`favorites/` 1、`week/` 1。
     - `CouiIcons.kt` 带 `ISC` 头；`COUI-Kit` 按 `MPL-2.0` 依赖接入。明细见 `NOTICE`。
 9. **提升型持续通知按 API 36.1 判定**：`setRequestPromotedOngoing` 只存在于 Android 16.1（API 36.1），必须先判 `SDK_INT >= 36` 再判 `SDK_INT_FULL >= BAKLAVA_1`（`DownloadNotifier.kt:216`、`:228`），避免 Android 16.0 触发 `NoSuchMethodError`。
-10. **共享元素用自绘覆盖层**：`miuix-nav 0.9.4` 转场无 `AnimatedVisibilityScope`，故用 `onGloballyPositioned` 登记起止矩形并在 `AlbumHeroOverlay` 插值绘制，取缩略图地址与 `crossfade(false)`。拿不到起止矩形时退化为普通转场。
+10. **共享元素用自绘覆盖层**：`miuix-nav 0.9.5-rc02` 转场无 `AnimatedVisibilityScope`，故用 `onGloballyPositioned` 登记起止矩形并在 `AlbumHeroOverlay` 插值绘制，取缩略图地址与 `crossfade(false)`。拿不到起止矩形时退化为普通转场。
 11. **静默重登连续失败 3 次清凭据**：`AccountManager` 持久化 `renewFailureCount`，连续 3 次失败后清除已存加密凭据，避免每次冷启动重复无效登录；任一次成功立即归零，兼容短暂断网。
 12. **`:core` 日志单一出口 `Jm3Log`**：`:core` 不引入 Android 日志依赖，反射成员缺失时统一经 `Jm3Log` 输出成员名与异常类名，`:app` 在初始化时桥接至 `android.util.Log.w`。
 13. **会话注入由调用方传网关实例**：`AccountManager.inject` 直接接收已判定的 `SessionAuth`，防止线路并发切换瞬间把 Cookie 注入废弃网关。启动闸门由 `openStartupGate()` 唯一放行。
@@ -446,7 +446,7 @@
         - Android 13 及以上通知拒权回退
         - 超长条漫的真机内存与清晰度
         - Keystore 密钥损毁后的重建日志、真实会话过期后的自动重登链路
-5. **COUI 皮肤暂不实现下拉刷新**：`COUI-Kit 0.0.1-alpha12` 的 `coui/scroll/` 只有 overscroll、fling 与 physics，无下拉刷新容器。COUI 页面的刷新入口统一由错误态重试与页面操作按钮承担，禁止在页面层手拼手势容器。
+5. **COUI 皮肤暂不实现下拉刷新**：`COUI-Kit 0.0.1-alpha20` 的 `coui/scroll/` 只有 overscroll、fling 与 physics，无下拉刷新容器。COUI 页面的刷新入口统一由错误态重试与页面操作按钮承担，禁止在页面层手拼手势容器。
 6. **小说列表只取第 1 页**：网关 `novelList(order, page = 1)`（`core/src/main/kotlin/com/jm3/core/Jm3Gateway.kt:210`）按页返回，两个小说列表屏都只请求第 1 页（`ui/coui/page/CouiNovelListScreen.kt:145`、`ui/novel/NovelScreens.kt:230`），故不强套 `PagedFeed`。需要翻页时必须先补屏幕编排与页码真源。
 7. **阅读器共性件只测得到纯函数部分**：`reader/ReaderActions.kt`、`reader/ReaderSpreadPage.kt` 与 `reader/ReaderEdgeDrag.kt` 依赖 Compose 运行时（`PagerState`、`LazyListState`、指针事件），编排本身无测试类。可判定部分已抽纯函数并覆盖：
     - `planReaderTurnEntry`（`ReaderTurnEntryTest`，8 例）

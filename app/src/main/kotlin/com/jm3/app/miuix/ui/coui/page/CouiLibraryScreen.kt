@@ -40,8 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
-import com.itos.coui.dialog.CouiDialogPlacement
-import com.itos.coui.dialog.Dialog
+import com.itos.coui.dialog.CouiSingleChoiceItem
+import com.itos.coui.dialog.SingleChoiceDialog
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
@@ -437,31 +437,34 @@ internal fun CouiLibraryScreen(
                     filters.sources
                 }
                 val selected = if (openPicker == CouiLibraryPicker.Languages) lang else source
-                val all = listOf("全部") + options.distinct()
-                Dialog(
-                    onDismissRequest = { picker = null },
-                    visible = picker != null,
-                    material = couiDialogMaterial(),
-                    confirmAction = CouiDialogAction(
-                        text = "关闭",
-                        onClick = { picker = null },
-                        style = CouiDialogActionStyle.Secondary,
-                    ),
-                    title = if (openPicker == CouiLibraryPicker.Languages) "语言" else "来源",
-                    placement = CouiDialogPlacement.Bottom,
-                ) {
-                    all.forEach { option ->
-                        val value = if (option == "全部") "" else option
-                        CouiLibraryPickerRow(
-                            label = option,
-                            selected = value == selected,
-                            onClick = {
-                                if (openPicker == CouiLibraryPicker.Languages) lang = value else source = value
-                                picker = null
-                            },
-                        )
-                    }
+                val items = buildList {
+                    add(CouiSingleChoiceItem(value = "", text = "全部"))
+                    options.asSequence()
+                        .filter { it.isNotBlank() && it != "全部" }
+                        .distinct()
+                        .forEach { add(CouiSingleChoiceItem(value = it, text = it)) }
                 }
+                SingleChoiceDialog(
+                    visible = picker != null,
+                    title = if (openPicker == CouiLibraryPicker.Languages) "语言" else "来源",
+                    items = items,
+                    selectedValue = selected,
+                    onItemSelected = { value ->
+                        if (openPicker == CouiLibraryPicker.Languages) lang = value else source = value
+                        picker = null
+                    },
+                    onDismissRequest = { picker = null },
+                    actionRows = listOf(
+                        listOf(
+                            CouiDialogAction(
+                                text = "关闭",
+                                onClick = { picker = null },
+                                style = CouiDialogActionStyle.Secondary,
+                            ),
+                        ),
+                    ),
+                    material = couiDialogMaterial(),
+                )
             }
 
             GlassSnackbarHost(
@@ -515,32 +518,6 @@ private fun CouiLibraryFilterChip(
             textAlign = TextAlign.Center,
         )
     }
-}
-
-/** 筛选弹窗里的一行：选中项用强调色。 */
-@Composable
-private fun CouiLibraryPickerRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = CouiKitTheme.colorScheme
-    CouiBodyText(
-        text = label,
-        color = if (selected) scheme.accent else scheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Start,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CouiCapsuleShape)
-            .couiPressable(
-                shape = CouiCapsuleShape, spotlight = SpotlightPreset.ChipTab,
-                minTouchTarget = CouiMinTouchTarget,
-                onClick = onClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    )
 }
 
 /** 正文内胶囊搜索行：IME 搜索键或右侧「搜索」提交。 */

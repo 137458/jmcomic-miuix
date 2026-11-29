@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -58,6 +59,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 
 /**
@@ -90,13 +92,18 @@ internal fun ReaderHorizontalPageHost(
     onToggleChrome: () -> Unit,
     onPageZoomedChange: (Boolean) -> Unit,
 ) {
+    val flingBehavior = PagerDefaults.flingBehavior(
+        state = pagerState,
+        snapAnimationSpec = PagerNavigationSpringSpec,
+    )
     HorizontalPager(
         state = pagerState,
         contentPadding = PaddingValues(horizontal = pageSidePadding),
+        flingBehavior = flingBehavior,
         modifier = Modifier
             .fillMaxSize()
             // 放大时整条手势链都交给缩放层，未放大才允许翻页
-            .pagerGestureOverride(pagerState, enabled = !pageZoomed),
+            .pagerGestureOverride(pagerState, flingBehavior, enabled = !pageZoomed),
         // 手势由 pagerGestureOverride 驱动，避免与原生拖拽竞争
         userScrollEnabled = false,
         pageNestedScrollConnection = PagerGestureNestedScrollConnection,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -76,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
@@ -206,18 +208,11 @@ internal fun HomeScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         if (state.query.isNotEmpty()) {
-                                            IconButton(
+                                            SearchClearButton(
                                                 onClick = { state.editedInput("") },
-                                                minWidth = 44.dp,
-                                                minHeight = 44.dp,
-                                            ) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Basic.Close,
-                                                    contentDescription = "清空输入",
-                                                    tint = MiuixTheme.colorScheme.onSurfaceContainerHigh,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
+                                                contentDescription = "清空输入",
+                                                modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp),
+                                            )
                                         }
                                         IconButton(
                                             onClick = { state.showSearchHelp = true },

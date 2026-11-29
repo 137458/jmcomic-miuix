@@ -37,7 +37,7 @@ if (!hasReleaseSigning) {
 
 android {
     namespace = "com.jm3.app.miuix"
-    compileSdkVersion("android-37.0") // 依赖 AAR 元数据要求 >=37
+    compileSdkVersion("android-37.2") // 依赖 AAR 元数据要求 >=37.2（Miuix 0.9.5-rc02）
 
     defaultConfig {
         applicationId = "com.jm3.app.miuix"
@@ -128,6 +128,7 @@ dependencies {
     implementation(libs.miuix.icons)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.blur)
+    implementation(libs.miuix.material)
     implementation(libs.miuix.squircle)
 
     implementation(libs.coui)

@@ -43,7 +43,9 @@ import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogPlacement
+import com.itos.coui.dialog.CouiSingleChoiceItem
 import com.itos.coui.dialog.Dialog
+import com.itos.coui.dialog.SingleChoiceDialog
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
@@ -435,28 +437,31 @@ internal fun CouiFavoritesScreen(
                 }
             }
 
-            Dialog(
-                onDismissRequest = { folderPickerOpen = false },
-                visible = folderPickerOpen,
-                material = couiDialogMaterial(),
-                confirmAction = CouiDialogAction(
-                    text = "关闭",
-                    onClick = { folderPickerOpen = false },
-                    style = CouiDialogActionStyle.Secondary,
-                ),
-                title = "收藏夹",
-                placement = CouiDialogPlacement.Bottom,
-            ) {
-                folderOptions.forEach { option ->
-                    CouiFavoritesPickerRow(
-                        label = option.name,
-                        selected = option.id == state.folderId,
-                        onClick = {
-                            folderPickerOpen = false
-                            state.switchFolder(option.id)
-                        },
-                    )
-                }
+            val folderChoiceItems = folderOptions
+                .distinctBy { it.id }
+                .map { CouiSingleChoiceItem(value = it.id, text = it.name.ifBlank { "未命名收藏夹" }) }
+            if (folderChoiceItems.isNotEmpty()) {
+                SingleChoiceDialog(
+                    visible = folderPickerOpen,
+                    title = "收藏夹",
+                    items = folderChoiceItems,
+                    selectedValue = state.folderId,
+                    onItemSelected = { id ->
+                        folderPickerOpen = false
+                        state.switchFolder(id)
+                    },
+                    onDismissRequest = { folderPickerOpen = false },
+                    actionRows = listOf(
+                        listOf(
+                            CouiDialogAction(
+                                text = "关闭",
+                                onClick = { folderPickerOpen = false },
+                                style = CouiDialogActionStyle.Secondary,
+                            ),
+                        ),
+                    ),
+                    material = couiDialogMaterial(),
+                )
             }
 
             val folderOps = state.folderOps
@@ -520,21 +525,21 @@ internal fun CouiFavoritesScreen(
             val moving = rememberRetainedTarget(moveOps.target)
             if (moving != null) {
                 val movableFolders = state.movableFolders
-                Dialog(
-                    onDismissRequest = { state.dismissMove() },
-                    visible = moveOps.visible,
-                    material = couiDialogMaterial(),
-                    confirmAction = CouiDialogAction(
-                        text = FAVORITE_CLOSE_LABEL,
-                        onClick = { state.dismissMove() },
-                        enabled = !moveOps.busy,
-                        style = CouiDialogActionStyle.Secondary,
-                    ),
-                    title = FAVORITE_MOVE_TITLE,
-                    placement = CouiDialogPlacement.Bottom,
-                ) {
-                    CouiFavoritesInlineError(message = moveOps.errorMessage, color = destructive)
-                    if (movableFolders.isEmpty()) {
+                if (movableFolders.isEmpty()) {
+                    Dialog(
+                        onDismissRequest = { state.dismissMove() },
+                        visible = moveOps.visible,
+                        material = couiDialogMaterial(),
+                        confirmAction = CouiDialogAction(
+                            text = FAVORITE_CLOSE_LABEL,
+                            onClick = { state.dismissMove() },
+                            enabled = !moveOps.busy,
+                            style = CouiDialogActionStyle.Secondary,
+                        ),
+                        title = FAVORITE_MOVE_TITLE,
+                        placement = CouiDialogPlacement.Bottom,
+                    ) {
+                        CouiFavoritesInlineError(message = moveOps.errorMessage, color = destructive)
                         Text(
                             text = FAVORITE_MOVE_EMPTY_HINT,
                             kind = CouiTextKind.GroupFooter,
@@ -543,17 +548,38 @@ internal fun CouiFavoritesScreen(
                             textAlign = TextAlign.Start,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         )
-                    } else {
-                        movableFolders.forEach { folder ->
-                            CouiFavoritesPickerRow(
-                                label = folder.name,
-                                selected = false,
-                                onClick = {
-                                    if (!moveOps.busy) state.moveToFolder(folder.id, folder.name)
-                                },
-                            )
-                        }
                     }
+                } else {
+                    val moveChoiceItems = movableFolders.map { folder ->
+                        CouiSingleChoiceItem(
+                            value = folder.id,
+                            text = folder.name.ifBlank { "未命名收藏夹" },
+                            enabled = !moveOps.busy,
+                        )
+                    }
+                    SingleChoiceDialog(
+                        visible = moveOps.visible,
+                        title = FAVORITE_MOVE_TITLE,
+                        message = moveOps.errorMessage,
+                        items = moveChoiceItems,
+                        selectedValue = null,
+                        onItemSelected = { folderId ->
+                            val folder = movableFolders.firstOrNull { it.id == folderId } ?: return@SingleChoiceDialog
+                            if (!moveOps.busy) state.moveToFolder(folder.id, folder.name)
+                        },
+                        onDismissRequest = { state.dismissMove() },
+                        actionRows = listOf(
+                            listOf(
+                                CouiDialogAction(
+                                    text = FAVORITE_CLOSE_LABEL,
+                                    onClick = { state.dismissMove() },
+                                    enabled = !moveOps.busy,
+                                    style = CouiDialogActionStyle.Secondary,
+                                ),
+                            ),
+                        ),
+                        material = couiDialogMaterial(),
+                    )
                 }
             }
 
@@ -712,32 +738,6 @@ private fun CouiFavoritesDeleteBadge(
             tint = scheme.onSurfaceVariant,
         )
     }
-}
-
-/** 弹窗里的一行选择项：选中项用强调色。 */
-@Composable
-private fun CouiFavoritesPickerRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = CouiKitTheme.colorScheme
-    CouiBodyText(
-        text = label,
-        color = if (selected) scheme.accent else scheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Start,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CouiCapsuleShape)
-            .couiPressable(
-                shape = CouiCapsuleShape, spotlight = SpotlightPreset.ChipTab,
-                minTouchTarget = CouiMinTouchTarget,
-                onClick = onClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    )
 }
 
 /** 弹窗里的单行输入框：空值时显示占位文案。 */

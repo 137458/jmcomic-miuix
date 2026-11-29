@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,6 +99,7 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.FloatingToolbar
 import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -364,6 +366,22 @@ internal fun NovelListScreen(
                                 onExpandedChange = { searchExpanded = it },
                                 interactionSource = searchCollapse.interactionSource,
                                 label = "搜索小说",
+                                trailingIcon = if (query.isNotEmpty()) {
+                                    {
+                                        Box(modifier = Modifier.padding(end = 4.dp)) {
+                                            SearchClearButton(
+                                                onClick = {
+                                                    query = ""
+                                                    appliedQuery = ""
+                                                },
+                                                contentDescription = "清空输入",
+                                                modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         },
                     ) {}

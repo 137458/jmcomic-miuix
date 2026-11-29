@@ -44,8 +44,9 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
-import top.yukonga.miuix.kmp.blur.highlight.Highlight
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.material.EdgeStroke
+import top.yukonga.miuix.kmp.material.edgeStroke
 
 /**
  * Layer 1：底层外壳。记录尺寸、按压缩放、拖拽面板位移、阴影；
@@ -62,7 +63,7 @@ internal fun BottomBarBaseLayer(
     containerColor: Color,
     backdrop: Backdrop?,
     dampedDragAnimation: DampedDragAnimation,
-    baseHighlight: State<Highlight>,
+    baseHighlight: State<EdgeStroke>,
     interactiveHighlight: InteractiveHighlight?,
     onSizeChanged: (IntSize) -> Unit,
     content: @Composable RowScope.() -> Unit,
@@ -188,7 +189,7 @@ internal fun BottomBarIndicatorLayer(
     dampedDragAnimation: DampedDragAnimation,
     panelOffsetState: State<Float>,
     interactiveHighlight: InteractiveHighlight?,
-    pillHighlight: State<Highlight>,
+    pillHighlight: State<EdgeStroke>,
     pillShape: Shape,
     colors: FloatingBottomBarColors,
     isDark: Boolean,
@@ -220,7 +221,6 @@ internal fun BottomBarIndicatorLayer(
                                 chromaticAberration = 0.5f,
                             )
                         },
-                        highlight = { pillHighlight.value.copy(alpha = dampedDragAnimation.pressProgress) },
                         layerBlock = {
                             scaleX = dampedDragAnimation.scaleX
                             scaleY = dampedDragAnimation.scaleY
@@ -236,6 +236,11 @@ internal fun BottomBarIndicatorLayer(
                             )
                             drawRect(Color.Black.copy(alpha = 0.03f * progress))
                         },
+                    )
+                    .edgeStroke(
+                        shape = pillShape,
+                        stroke = { pillHighlight.value },
+                        alpha = { dampedDragAnimation.pressProgress },
                     )
                     .innerShadow(shape = pillShape) {
                         InnerShadow(

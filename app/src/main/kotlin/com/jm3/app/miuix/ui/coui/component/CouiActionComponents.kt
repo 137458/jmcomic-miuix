@@ -72,10 +72,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogActionColors
 import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.effect.CouiContour
-import com.itos.coui.effect.CouiContourStyle
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingShadow
@@ -513,57 +513,35 @@ internal fun Modifier.couiSwitchRow(
 }
 
 /**
- * 与 COUI 原生 `DialogButton(Secondary)` 等价的弹窗辅助按钮：
- * 沿用 COUI 次级按键表面色、胶囊圆角、`CouiDialogDefaults.buttonHeight` 与 [CouiContour] 凝光轮廓材质。
+ * 破坏性次级弹窗操作：保留 COUI 原生次级按钮材质与轮廓，文字使用主题破坏性配色。
  */
-@Composable
-internal fun CouiDialogSecondaryButton(
+internal fun couiDestructiveSecondaryAction(
     text: String,
-    contentColor: Color,
+    destructiveColor: Color,
+    dark: Boolean,
     hasMaterial: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val dark = CouiTheme.isDark
-    val colors = CouiTheme.colorSchemeFor(dark)
+): CouiDialogAction {
     val surfaceColor = when {
         hasMaterial && dark -> Color(0x33FFFFFF)
         hasMaterial -> Color(0xA6FFFFFF)
         dark -> Color(0xFF353535)
-        else -> Color(0xFFEDEDEB)
+        else -> Color(0xFFEBEBEB)
     }
-    Box(
-        modifier = modifier
-            .heightIn(min = CouiDialogDefaults.buttonHeight)
-            .couiPressable(
-                shape = CouiCapsuleShape,
-                spotlight = SpotlightPreset.ChipTab,
-                scaleOnPress = true,
-                minTouchTarget = CouiMinTouchTarget,
-                onClick = onClick,
-            )
-            .couiContourSurface(
-                shape = CouiCapsuleShape,
-                surfaceColor = surfaceColor,
-                cornerRadius = 999.dp,
-                cornerWeight = 2f,
-                style = CouiContourStyle.Button,
-                dark = dark,
-                emphasized = false,
-                innerGlowAlpha = if (dark) 0.01f else 0.05f,
-                fallbackBorderColor = colors.onSurface.copy(alpha = if (dark) 0.14f else 0.08f),
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            kind = CouiTextKind.ItemValue,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    val disabledSurface = if (dark) Color(0x1AFFFFFF) else Color(0x14000000)
+    return CouiDialogAction(
+        text = text,
+        enabled = enabled,
+        style = CouiDialogActionStyle.Secondary,
+        colors = CouiDialogActionColors(
+            surface = surfaceColor,
+            content = destructiveColor,
+            disabledSurface = disabledSurface,
+            disabledContent = destructiveColor.copy(alpha = 0.38f),
+        ),
+        onClick = onClick,
+    )
 }
 
 /**

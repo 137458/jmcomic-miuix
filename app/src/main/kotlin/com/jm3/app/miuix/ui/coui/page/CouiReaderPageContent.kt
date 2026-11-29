@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +53,7 @@ import com.jm3.core.reader.ReaderSpreadPolicy
 import com.jm3.core.settings.ReaderImageQuality
 import kotlinx.coroutines.flow.collectLatest
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 
 /** 页框与解码尺寸的一组快照：容器宽、纵向页宽、整屏解码尺寸与双页解码尺寸由编排层算好传下来。 */
@@ -99,12 +101,17 @@ internal fun ReaderPageContent(
     var chapterRatioSeed by remember(photo) { mutableStateOf<Float?>(null) }
 
     if (horizontal) {
+        val flingBehavior = PagerDefaults.flingBehavior(
+            state = pagerState,
+            snapAnimationSpec = PagerNavigationSpringSpec,
+        )
         HorizontalPager(
             state = pagerState,
+            flingBehavior = flingBehavior,
             modifier = Modifier
                 .fillMaxSize()
                 // 放大时整条手势链都交给缩放层，未放大才允许翻页
-                .pagerGestureOverride(pagerState, enabled = !pageZoomed),
+                .pagerGestureOverride(pagerState, flingBehavior, enabled = !pageZoomed),
             // 手势由 pagerGestureOverride 驱动，避免与原生拖拽竞争
             userScrollEnabled = false,
             pageNestedScrollConnection = PagerGestureNestedScrollConnection,

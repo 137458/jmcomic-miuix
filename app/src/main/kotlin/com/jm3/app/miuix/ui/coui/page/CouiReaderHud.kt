@@ -55,6 +55,8 @@ import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFloatingSurface
 import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.motion.couiScaleVisibility
+import com.itos.coui.motion.rememberCouiScaleVisibility
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
@@ -512,7 +514,8 @@ internal fun BoxScope.ReaderBottomHudBar(
     onToggleFavorite: () -> Unit,
     onToggleLike: () -> Unit,
 ) {
-    if (!visible) return
+    val scaleVisibility = rememberCouiScaleVisibility(visible)
+    if (!scaleVisibility.isPresent) return
     ReaderHudBar(
         backdrop = backdrop,
         modifier = Modifier
@@ -520,7 +523,8 @@ internal fun BoxScope.ReaderBottomHudBar(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = ReaderHudBarVerticalMargin)
             .fillMaxWidth()
-            .readableWidth(),
+            .readableWidth()
+            .couiScaleVisibility(scaleVisibility),
         height = ReaderHudBottomHeight,
         placement = CouiReaderHudPlacement.BOTTOM,
         diagnosticName = "readerHud/bottom",
@@ -534,18 +538,21 @@ internal fun BoxScope.ReaderBottomHudBar(
                 icon = if (horizontal) CouiIcons.Sort else CouiIcons.Book,
                 label = if (horizontal) "直向" else "左右",
                 modifier = Modifier.weight(1f),
+                enabled = visible,
                 onClick = { onToggleMode() },
             )
             ReaderHudAction(
                 icon = CouiIcons.List,
                 label = "章节",
                 modifier = Modifier.weight(1f),
+                enabled = visible,
                 onClick = { onOpenChapters() },
             )
             ReaderHudAction(
                 icon = CouiIcons.Comment,
                 label = "评论",
                 modifier = Modifier.weight(1f),
+                enabled = visible,
                 onClick = { onOpenComments() },
             )
             ReaderHudAction(
@@ -553,6 +560,7 @@ internal fun BoxScope.ReaderBottomHudBar(
                 label = "收藏",
                 modifier = Modifier.weight(1f),
                 active = favorited,
+                enabled = visible,
                 onClick = { onToggleFavorite() },
             )
             ReaderHudAction(
@@ -560,6 +568,7 @@ internal fun BoxScope.ReaderBottomHudBar(
                 label = "喜欢",
                 modifier = Modifier.weight(1f),
                 active = liked,
+                enabled = visible,
                 onClick = { onToggleLike() },
             )
         }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.jm3.app.miuix.ui.glass.LocalGlassScrollBehavior
 import com.jm3.core.paging.PagedFeed
 import com.jm3.core.paging.shouldLoadMore
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -124,6 +125,7 @@ private fun BoxScope.ListScrollBar(
         adapter = rememberScrollBarAdapter(listState),
         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         trackPadding = trackPadding,
+        topAppBarScrollBehavior = LocalGlassScrollBehavior.current,
     )
 }
 
