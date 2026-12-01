@@ -112,7 +112,7 @@
     - `ui/coui/page/CouiForumScreen.kt:156`、`ui/search/SearchScaffold.kt:168`、`ui/tasks/TasksScaffold.kt:247`
     - `ui/tracking/TrackingScaffold.kt:149`、`ui/watchhistory/WatchHistoryScaffold.kt:118`
     - `ui/coui/page/CouiBrowseScreen.kt:202`、`:221`、`ui/coui/page/CouiLibraryScreen.kt:138`、`:156`
-- COUI 首页、收藏、任务、追踪与观看记录页不再自建 loader，改由同名共享骨架提供（附录 A #38）。
+- COUI 首页、收藏、任务、追踪与观看记录页不再自建 loader，改由同名共享骨架提供（附录 A #38）；其中「观看记录」页合并本地记录与云端记录双页签，共享 `HistoryScaffold` 与 `WatchHistoryScaffold`。
 - 其中 8 处注入会话缓存：`ui/home/HomeScaffold.kt:593`、`:607`、`ui/browse/BrowseScaffold.kt:255`、`ui/BrowseScreen.kt:625`、`ui/search/SearchScaffold.kt:179`、`ui/SearchScreen.kt:90`、`ui/coui/page/CouiBrowseScreen.kt:236`、`ui/coui/page/CouiSearchScreen.kt:161`。
 - 禁止屏幕自持代次令牌，禁止自写 `beginLoadMore` 或失败分派顺序。
 - 屏幕禁止引用 `LOGIN_EXPIRED_MESSAGE`，也禁止自拼「保留内容 + Snackbar」分支。
@@ -423,7 +423,7 @@
     - 云备份与设备迁移已由 `allowBackup=false` 与 `data_extraction_rules.xml` 排除（`AndroidManifest.xml:23`）。
     - 改动该取舍前须先证明威胁模型变化。
 37. **底部净空单一推导**：底栏 contentPadding 不再在 `BottomBarTokens` 注释里写 80 / 108 / 64，而由 `bottomBarContentPaddingDp`（`BottomSpacing.kt:41`）按条高与形态算出；COUI 页、FAB 与玻璃首页的额外净空同处。`BottomClearance` 及其测试整体删除，避免两套公式漂移。
-38. **双皮肤同名页共享骨架、视觉各留皮肤**：20 组同名页面（首页、搜索、作品详情、分类浏览、收藏、论坛、更新、通知、历史、每周连载、任务、书架、追踪、观看记录、我的、个人资料、登录、阅读器入口、主框架、设置页）的共性收进同包 `XxxScaffold.kt`。
+38. **双皮肤同名页共享骨架、视觉各留皮肤**：同名页面（首页、搜索、作品详情、分类浏览、收藏、论坛、更新、通知、观看记录〔本地 `HistoryScaffold` 与云端 `WatchHistoryScaffold` 双页签〕、每周连载、任务、书架、追踪、我的、个人资料、登录、阅读器入口、主框架、设置页）的共性收进同包 `XxxScaffold.kt`。
     - 收纳内容：加载编排、失败归类、翻页语义、弹窗与确认流状态、逐字文案常量。
     - 骨架形态：`internal class XxxScaffoldState` + `rememberXxxScaffoldState` + 纯函数 + 常量，零皮肤控件，仅 `SnackbarHostState` 类型入参；搜索页例外，只有 `SearchCriteria` / `SearchInputState` 纯状态机。
     - 皮肤侧只保留 `@Composable` 布局与控件选择，可见差异用显式参数或枚举表达（如 `HomePaginationReload`、`TrackingUndoReload`、`SettingsOptions`）。
