@@ -331,6 +331,18 @@ class MappersTest {
     }
 
     @Test
+    fun 章节_映射_无效或占位相册号回退章节号() {
+        fun photoWithAlbumId(albumId: String?): JmPhoto = JmPhoto(
+            "p99", "单本", albumId, "220980", 0, null, null, emptyList(), true,
+        )
+        assertEquals("p99", photoWithAlbumId(null).toPhotoPages().albumId)
+        assertEquals("p99", photoWithAlbumId("").toPhotoPages().albumId)
+        assertEquals("p99", photoWithAlbumId("   ").toPhotoPages().albumId)
+        assertEquals("p99", photoWithAlbumId("0").toPhotoPages().albumId)
+        assertEquals("456", photoWithAlbumId(" 456 ").toPhotoPages().albumId)
+    }
+
+    @Test
     fun 页面图片_转库图片_序号从1起且下载地址透传() {
         val got = PageImage("p1", "220980", 0, "00001.jpg", "http://x/1.jpg?file=a.jpg").toJmImage()
         assertEquals(1, got.sortOrder())

@@ -49,9 +49,13 @@ fun JmAlbum.toAlbumDetail(covers: CoverResolver = CoverResolver.Unready): AlbumD
     related = relatedAlbums().orEmpty().map { it.toSearchResult(covers) },
 )
 
+/** 规整相册编号：裁去空白并将占位 "0" 视作缺失。 */
+fun normalizeAlbumId(raw: String?): String? =
+    raw?.trim()?.takeIf { it.isNotEmpty() && it != "0" }
+
 fun JmPhoto.toPhotoPages(): PhotoPages = PhotoPages(
     photoId = id(),
-    albumId = albumId() ?: id(),
+    albumId = normalizeAlbumId(albumId()) ?: id(),
     title = title() ?: "",
     images = images().orEmpty().mapIndexed { index, image ->
         PageImage(

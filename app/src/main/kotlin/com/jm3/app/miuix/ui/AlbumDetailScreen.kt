@@ -206,7 +206,7 @@ internal fun AlbumDetailScreen(
                 likeBusy = uiState.likeBusy,
                 tracking = uiState.tracking,
                 trackingBusy = uiState.trackingBusy,
-                onRead = { photoId -> nav.readerAt(photoId, null) },
+                onRead = { photoId -> nav.readerAt(photoId, null, albumId) },
                 onFavorite = scaffold::favorite,
                 onLike = scaffold::like,
                 onTrack = scaffold::track,
@@ -229,7 +229,7 @@ internal fun AlbumDetailScreen(
                 AlbumPreviewRow(
                     plan = plan,
                     imageLoader = previewImageLoader,
-                    onOpenPage = { page -> nav.readerAt(plan.chapterId, page) },
+                    onOpenPage = { page -> nav.readerAt(plan.chapterId, page, albumId) },
                 )
             }
         }
@@ -261,7 +261,7 @@ internal fun AlbumDetailScreen(
                         selectionHaptic()
                         stateHolder.toggleGroup(group.id)
                     },
-                    onRead = { photoId -> nav.readerAt(photoId, null) },
+                    onRead = { photoId -> nav.readerAt(photoId, null, albumId) },
                     onDownload = { chapter, title ->
                         scaffold.downloadChapter(chapter, detail.id, title)
                     },

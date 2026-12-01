@@ -123,14 +123,14 @@ internal fun ShelfScreen(
                             null
                         },
                         onClick = {
-                            if (row.action == DownloadAction.Open) nav.reader(record.photoId)
+                            if (row.action == DownloadAction.Open) nav.reader(record.photoId, record.albumId)
                         },
                         endActions = {
                             // 状态主操作与删除收敛为图标按钮，避免双 TextButton 挤压标题区
                             val actionLabel = stringResource(row.action.contentDescriptionRes())
                             when (row.action) {
                                 DownloadAction.Open -> IconButton(
-                                    onClick = { nav.reader(record.photoId) },
+                                    onClick = { nav.reader(record.photoId, record.albumId) },
                                 ) {
                                     Icon(MiuixIcons.Play, contentDescription = actionLabel)
                                 }

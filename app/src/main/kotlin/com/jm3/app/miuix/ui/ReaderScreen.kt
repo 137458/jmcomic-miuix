@@ -48,13 +48,14 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 internal fun ReaderScreen(
     deps: ScreenDeps,
     photoId: String,
+    albumId: String? = null,
     startPage: Int? = null,
     settings: ReaderSettings,
     onBack: () -> Unit,
     nav: AppRoutes,
     snackbarHostState: SnackbarHostState,
 ) {
-    val entry = rememberReaderEntryScaffoldState(deps = deps, photoId = photoId)
+    val entry = rememberReaderEntryScaffoldState(deps = deps, photoId = photoId, albumId = albumId)
     when (val s = entry.uiState) {
         is ReaderUiState.Loading -> GlassScaffold(
             topBar = {
@@ -99,7 +100,7 @@ internal fun ReaderScreen(
             likedInit = s.liked,
             settings = settings,
             onBack = onBack,
-            onOpenChapter = nav::nextChapter,
+            onOpenChapter = { nextPhotoId -> nav.nextChapter(nextPhotoId, s.photo.albumId) },
             onOpenLogin = nav::login,
             snackbarHostState = snackbarHostState,
         )

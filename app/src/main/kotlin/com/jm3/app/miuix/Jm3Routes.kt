@@ -63,7 +63,11 @@ sealed interface Route : NavKey {
     ) : Route
 
     @Serializable
-    data class Reader(val photoId: String, val startPage: Int? = null) : Route
+    data class Reader(
+        val photoId: String,
+        val startPage: Int? = null,
+        val albumId: String? = null,
+    ) : Route
 
     /** 小说列表（原版 Novels 页）。 */
     @Serializable

@@ -46,13 +46,14 @@ internal class AppRoutes(
     fun album(albumId: String) = push(Route.AlbumDetail(albumId))
 
     /** 漫画阅读器：章节内翻页不换页，切章走 [nextChapter]。 */
-    fun reader(photoId: String) = push(Route.Reader(photoId))
+    fun reader(photoId: String, albumId: String?) = push(Route.Reader(photoId, albumId = albumId))
 
     /** 阅读器从指定页打开（历史记录与离线继续阅读）。 */
-    fun readerAt(photoId: String, startPage: Int?) = push(Route.Reader(photoId, startPage))
+    fun readerAt(photoId: String, startPage: Int?, albumId: String?) =
+        push(Route.Reader(photoId, startPage, albumId))
 
     /** 阅读器切章：同层替换，返回键回到详情页。 */
-    fun nextChapter(photoId: String) = replaceTop(Route.Reader(photoId))
+    fun nextChapter(photoId: String, albumId: String?) = replaceTop(Route.Reader(photoId, albumId = albumId))
 
     fun novelList() = push(Route.Novel)
 

@@ -21,6 +21,10 @@ import com.jm3.core.download.DownloadStatus
 import com.jm3.core.history.HistoryCursor
 import com.jm3.core.history.HistoryEntry
 import com.jm3.core.history.HistoryRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 @Entity(
     tableName = "history",
@@ -203,8 +207,12 @@ class RoomHistoryRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : HistoryRepository {
 
+    private val _version = MutableStateFlow(0L)
+    override val version: StateFlow<Long> = _version.asStateFlow()
+
     override suspend fun upsert(entry: HistoryEntry) {
         dao.upsert(entry.toEntity(updatedAt = clock()))
+        _version.update { it + 1 }
     }
 
     override suspend fun page(page: Int, pageSize: Int): List<HistoryEntry> {
@@ -234,14 +242,17 @@ class RoomHistoryRepository(
 
     override suspend fun delete(photoId: String) {
         dao.delete(photoId)
+        _version.update { it + 1 }
     }
 
     override suspend fun deleteAlbum(albumId: String) {
         dao.deleteAlbum(albumId)
+        _version.update { it + 1 }
     }
 
     override suspend fun clear() {
         dao.clear()
+        _version.update { it + 1 }
     }
 }
 

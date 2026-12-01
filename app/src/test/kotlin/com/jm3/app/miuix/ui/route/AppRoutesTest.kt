@@ -85,16 +85,16 @@ class AppRoutesTest {
     fun 阅读器普通进入是压栈并保留起始页() {
         val recorder = Recorder()
         with(recorder.routes) {
-            reader("123456")
-            readerAt("123456", 7)
-            readerAt("123456", null)
+            reader("123456", "album-1")
+            readerAt("123456", 7, "album-1")
+            readerAt("123456", null, null)
         }
 
         assertEquals<List<Route>>(
             listOf(
-                Route.Reader("123456"),
-                Route.Reader("123456", 7),
-                Route.Reader("123456", null),
+                Route.Reader("123456", albumId = "album-1"),
+                Route.Reader("123456", 7, albumId = "album-1"),
+                Route.Reader("123456", null, albumId = null),
             ),
             recorder.pushed,
         )
@@ -104,9 +104,9 @@ class AppRoutesTest {
     @Test
     fun 换章同层替换不新增返回层级() {
         val recorder = Recorder()
-        recorder.routes.nextChapter("654321")
+        recorder.routes.nextChapter("654321", "album-2")
 
-        assertEquals(listOf<Route>(Route.Reader("654321")), recorder.replaced)
+        assertEquals(listOf<Route>(Route.Reader("654321", albumId = "album-2")), recorder.replaced)
         assertTrue(recorder.pushed.isEmpty(), "换章若压栈，返回键会逐章回退而不是回到详情页")
     }
 

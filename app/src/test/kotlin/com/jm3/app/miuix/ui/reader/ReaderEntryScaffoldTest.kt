@@ -97,11 +97,14 @@ private class FakeReaderEntryPort : ReaderEntryPort {
     var albumOutcome: SessionOutcome<AlbumDetail> = SessionOutcome.Ok(detail())
     var coverOutcome: SessionOutcome<String?> = SessionOutcome.Ok(COVER_URL)
     var historyFailure: Throwable? = null
+    var loggedIn: Boolean = false
+    var comicReadFailure: Throwable? = null
 
     val photoCalls = mutableListOf<String>()
     val albumCalls = mutableListOf<String>()
     val coverCalls = mutableListOf<String>()
     val history = mutableListOf<HistoryEntry>()
+    val comicReadCalls = mutableListOf<String>()
 
     private val queuedPhotos = ArrayDeque<SessionOutcome<PhotoPages>>()
     private val photoGates = ArrayDeque<CompletableDeferred<Unit>>()
@@ -143,13 +146,28 @@ private class FakeReaderEntryPort : ReaderEntryPort {
         historyFailure?.let { throw it }
         history += entry
     }
+
+    override val isLoggedIn: Boolean get() = loggedIn
+
+    override suspend fun recordComicRead(albumId: String) {
+        comicReadFailure?.let { throw it }
+        comicReadCalls += albumId
+    }
 }
 
 private fun state(
     scope: CoroutineScope,
     port: FakeReaderEntryPort,
     photoId: String = PHOTO_ID,
-): ReaderEntryScaffoldState = ReaderEntryScaffoldState(scope = scope, port = port, photoId = photoId)
+    hintAlbumId: String? = null,
+    historyScope: CoroutineScope = scope,
+): ReaderEntryScaffoldState = ReaderEntryScaffoldState(
+    scope = scope,
+    port = port,
+    photoId = photoId,
+    hintAlbumId = hintAlbumId,
+    historyScope = historyScope,
+)
 
 /**
  * 独立测试作用域：与 runTest 共用同一个调度器，因此 advanceUntilIdle() 能推进它。
@@ -415,5 +433,91 @@ class ReaderEntryScaffoldTest {
 
         assertTrue(port.history.isEmpty())
         assertTrue(port.coverCalls.isEmpty())
+    }
+
+    @Test
+    fun `章节返回占位相册号0时使用路由线索并回退写历史`() = runTest {
+        val scope = entryScope()
+        val port = FakeReaderEntryPort()
+        port.photoOutcome = SessionOutcome.Ok(photo(photoId = "p-search", albumId = "0", title = "搜索单本"))
+        port.albumOutcome = SessionOutcome.Ok(detail(albumId = "album-from-search"))
+        val subject = state(scope, port, photoId = "p-search", hintAlbumId = "album-from-search")
+
+        scope.launch { subject.start() }
+        advanceUntilIdle()
+        subject.recordLoadedHistory()
+
+        val loaded = subject.uiState as ReaderUiState.Loaded
+        assertEquals("album-from-search", loaded.photo.albumId)
+        assertEquals(listOf("album-from-search"), port.albumCalls)
+        assertEquals(listOf("album-from-search"), port.history.map { it.albumId })
+    }
+
+    @Test
+    fun `已登录时写入历史并上报云端观看记录且未登录不上报`() = runTest {
+        val scope = entryScope()
+        val loggedOutPort = FakeReaderEntryPort().apply { loggedIn = false }
+        val loggedOut = state(scope, loggedOutPort)
+        scope.launch { loggedOut.start() }
+        advanceUntilIdle()
+        loggedOut.recordLoadedHistory()
+        assertTrue(loggedOutPort.comicReadCalls.isEmpty())
+
+        val loggedInPort = FakeReaderEntryPort().apply { loggedIn = true }
+        val loggedIn = state(scope, loggedInPort)
+        scope.launch { loggedIn.start() }
+        advanceUntilIdle()
+        loggedIn.recordLoadedHistory()
+        assertEquals(listOf(ALBUM_ID), loggedInPort.comicReadCalls)
+    }
+
+    @Test
+    fun `云端上报失败不影响本地历史与已就绪内容`() = runTest {
+        val scope = entryScope()
+        val port = FakeReaderEntryPort().apply {
+            loggedIn = true
+            comicReadFailure = IllegalStateException("上报失败")
+        }
+        val subject = state(scope, port)
+        scope.launch { subject.start() }
+        advanceUntilIdle()
+
+        subject.recordLoadedHistory()
+
+        assertTrue(subject.uiState is ReaderUiState.Loaded)
+        assertEquals(1, port.history.size)
+        assertTrue(port.comicReadCalls.isEmpty())
+    }
+
+    @Test
+    fun `界面协程取消后持久作用域仍完成历史落库与云端上报`() = runTest {
+        val uiScope = entryScope()
+        val appScope = entryScope()
+        val port = FakeReaderEntryPort().apply { loggedIn = true }
+        val subject = state(uiScope, port, historyScope = appScope)
+        uiScope.launch { subject.start() }
+        advanceUntilIdle()
+
+        subject.dispatchRecordLoadedHistory()
+        uiScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        advanceUntilIdle()
+
+        assertEquals(1, port.history.size)
+        assertEquals(listOf(ALBUM_ID), port.comicReadCalls)
+    }
+
+    @Test
+    fun `封面查询失败时回退使用详情封面`() = runTest {
+        val scope = entryScope()
+        val port = FakeReaderEntryPort().apply {
+            coverOutcome = SessionOutcome.Failed("域名未就绪")
+        }
+        val subject = state(scope, port)
+        scope.launch { subject.start() }
+        advanceUntilIdle()
+
+        subject.recordLoadedHistory()
+
+        assertEquals(COVER_URL, port.history.single().coverUrl)
     }
 }

@@ -20,6 +20,7 @@ import com.jm3.core.history.HistoryEntry
 import com.jm3.core.model.AlbumDetail
 import com.jm3.core.model.Chapter
 import com.jm3.core.model.PhotoPages
+import com.jm3.core.normalizeAlbumId
 import com.jm3.core.runCatchingSuspending
 import com.jm3.core.session.SessionOutcome
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,7 @@ internal sealed interface ReaderUiState {
         val chapterIndex: Int,
         val favorited: Boolean,
         val liked: Boolean,
+        val coverUrl: String? = null,
     ) : ReaderUiState
 
     /** 载入失败；[sessionExpired] 为真时整屏换成登录引导，不给重试（重试必然再吃一次 401）。 */
@@ -71,8 +73,13 @@ internal fun resolveReaderLoadedState(
     photo: PhotoPages,
     savedRecord: DownloadRecord?,
     detail: AlbumDetail?,
+    hintAlbumId: String? = null,
 ): ReaderUiState.Loaded {
-    val resolvedAlbumId = photo.albumId.ifBlank { savedRecord?.albumId.orEmpty() }
+    val resolvedAlbumId = normalizeAlbumId(photo.albumId)
+        ?: normalizeAlbumId(savedRecord?.albumId)
+        ?: normalizeAlbumId(hintAlbumId)
+        ?: normalizeAlbumId(detail?.id)
+        ?: photo.photoId
     val resolvedTitle = photo.title.ifBlank {
         savedRecord?.title?.takeIf { it.isNotBlank() } ?: detail?.title.orEmpty()
     }
@@ -88,6 +95,7 @@ internal fun resolveReaderLoadedState(
         chapterIndex = sortedChapters.indexOfFirst { it.id == resolvedPhoto.photoId },
         favorited = detail?.favorited == true,
         liked = detail?.liked == true,
+        coverUrl = detail?.coverUrl,
     )
 }
 
@@ -124,6 +132,12 @@ internal interface ReaderEntryPort {
 
     /** 阅读历史落库。 */
     suspend fun upsertHistory(entry: HistoryEntry)
+
+    /** 当前是否已登录（决定是否向服务端上报云端观看记录）。 */
+    val isLoggedIn: Boolean get() = false
+
+    /** 上报云端观看记录（失败静默，不阻塞阅读）。 */
+    suspend fun recordComicRead(albumId: String) = Unit
 }
 
 /** 下载账本与网关的既有实现转成阅读器入口端口。 */
@@ -133,6 +147,7 @@ private fun ScreenDeps.asReaderEntryPort(): ReaderEntryPort {
     val images = images
     val history = history
     val downloadManager = downloadManager
+    val account = account
     return object : ReaderEntryPort {
         override suspend fun savedDownload(photoId: String): DownloadLedgerEntry? = downloadManager.find(photoId)
 
@@ -144,6 +159,12 @@ private fun ScreenDeps.asReaderEntryPort(): ReaderEntryPort {
 
         override suspend fun upsertHistory(entry: HistoryEntry) {
             history.upsert(entry)
+        }
+
+        override val isLoggedIn: Boolean get() = account.user.value != null
+
+        override suspend fun recordComicRead(albumId: String) {
+            authCall.call { gateway.recordComicRead(albumId) }
         }
     }
 }
@@ -159,6 +180,8 @@ internal class ReaderEntryScaffoldState internal constructor(
     private val scope: CoroutineScope,
     private val port: ReaderEntryPort,
     private val photoId: String,
+    private val hintAlbumId: String? = null,
+    private val historyScope: CoroutineScope = scope,
 ) {
 
     /** 当前载入态；皮肤只读来决定渲染哪个分支。 */
@@ -201,13 +224,21 @@ internal class ReaderEntryScaffoldState internal constructor(
         when (outcome) {
             is SessionOutcome.Ok -> {
                 val photo = outcome.value
-                // 离线页的 albumId 未落盘，用下载记录的 albumId 补章节列表与收藏/点赞状态
-                val albumId = saved?.record?.albumId ?: photo.albumId
+                // 离线页或搜索单本可能缺失或占位 "0"，依次从落盘记录、章节自身、路由线索与章节号回退
+                val albumId = normalizeAlbumId(saved?.record?.albumId)
+                    ?: normalizeAlbumId(photo.albumId)
+                    ?: normalizeAlbumId(hintAlbumId)
+                    ?: photo.photoId
                 // 详情仅用于章节列表与收藏/点赞状态；失败不阻塞阅读
                 val detail = (port.album(albumId) as? SessionOutcome.Ok)?.value
                 // 期间又发起了新的加载：本次结局作废，不覆盖新状态
                 if (!loadGate.isLatest(token)) return
-                uiState = resolveReaderLoadedState(photo = photo, savedRecord = saved?.record, detail = detail)
+                uiState = resolveReaderLoadedState(
+                    photo = photo,
+                    savedRecord = saved?.record,
+                    detail = detail,
+                    hintAlbumId = hintAlbumId,
+                )
             }
 
             else -> {
@@ -217,22 +248,32 @@ internal class ReaderEntryScaffoldState internal constructor(
         }
     }
 
-    /** 内容就绪后写一条阅读历史；封面拿不到也照写，写库失败不影响阅读。 */
+    /** 内容就绪后写一条阅读历史，并在已登录时上报云端观看记录；任何失败均不影响阅读。 */
     suspend fun recordLoadedHistory() {
         val loaded = uiState as? ReaderUiState.Loaded ?: return
-        val coverUrl = (port.coverUrl(loaded.photo.albumId) as? SessionOutcome.Ok)?.value
+        val albumId = normalizeAlbumId(loaded.photo.albumId) ?: loaded.photo.photoId
+        val coverUrl = when (val coverOutcome = port.coverUrl(albumId)) {
+            is SessionOutcome.Ok -> coverOutcome.value
+            else -> loaded.coverUrl
+        }
         runCatchingSuspending {
             port.upsertHistory(
                 HistoryEntry(
                     photoId = loaded.photo.photoId,
-                    albumId = loaded.photo.albumId,
+                    albumId = albumId,
                     title = loaded.photo.title,
                     coverUrl = coverUrl,
                     updatedAt = 0L,
                 ),
             )
         }
+        if (port.isLoggedIn) {
+            runCatchingSuspending { port.recordComicRead(albumId) }
+        }
     }
+
+    /** 在持久作用域提交历史落库与云端上报，避免用户快速退出时取消写入。 */
+    fun dispatchRecordLoadedHistory(): Job = historyScope.launch { recordLoadedHistory() }
 
     /** 页面离开时撤掉在途请求；随后到达的响应会被代际闸门丢掉。 */
     internal fun cancelPendingLoad() {
@@ -243,15 +284,31 @@ internal class ReaderEntryScaffoldState internal constructor(
 
 /**
  * 建立阅读器入口页状态机并按既有次序接上线：
- * 进入即首载、换章即重建、内容就绪即写历史、离开即撤在途。
+ * 进入即首载、换章即重建、内容就绪即在持久作用域写历史与上报、离开即撤在途。
  */
 @Composable
-internal fun rememberReaderEntryScaffoldState(deps: ScreenDeps, photoId: String): ReaderEntryScaffoldState {
+internal fun rememberReaderEntryScaffoldState(
+    deps: ScreenDeps,
+    photoId: String,
+    albumId: String? = null,
+): ReaderEntryScaffoldState {
     val scope = rememberCoroutineScope()
-    val state = remember(deps, photoId, scope) { ReaderEntryScaffoldState(scope, deps.asReaderEntryPort(), photoId) }
+    val state = remember(deps, photoId, albumId, scope) {
+        ReaderEntryScaffoldState(
+            scope = scope,
+            port = deps.asReaderEntryPort(),
+            photoId = photoId,
+            hintAlbumId = albumId,
+            historyScope = deps.appScope,
+        )
+    }
     LaunchedEffect(state) { state.start() }
     val loadedPhotoId = (state.uiState as? ReaderUiState.Loaded)?.photo?.photoId
-    LaunchedEffect(state, loadedPhotoId) { state.recordLoadedHistory() }
+    LaunchedEffect(state, loadedPhotoId) {
+        if (loadedPhotoId != null) {
+            state.dispatchRecordLoadedHistory()
+        }
+    }
     DisposableEffect(state) { onDispose { state.cancelPendingLoad() } }
     return state
 }

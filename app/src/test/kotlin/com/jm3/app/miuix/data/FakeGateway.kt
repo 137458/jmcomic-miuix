@@ -98,6 +98,8 @@ internal class FakeGateway(
 
     override fun album(albumId: String): AlbumDetail = unexpected("album")
 
+    override fun recordComicRead(albumId: String) = unexpected("recordComicRead")
+
     override fun comments(albumId: String, page: Int): CommentPage = unexpected("comments")
 
     override fun postComment(albumId: String, text: String) = unexpected("postComment")

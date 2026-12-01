@@ -113,6 +113,9 @@ interface Jm3Gateway : SessionAuth, PhotoSource, DomainRoutes, ImageAddressing {
     /** 相册详情（含章节列表）。阻塞调用。 */
     fun album(albumId: String): AlbumDetail
 
+    /** 上报云端观看记录（对应 comic_read）。阻塞调用。 */
+    fun recordComicRead(albumId: String)
+
     /** 相册评论区（只读，一页）。阻塞调用。 */
     fun comments(albumId: String, page: Int = 1): CommentPage
 
@@ -269,6 +272,7 @@ class Jm3GatewayImpl internal constructor(
     private val domainControlsProvider: () -> DomainControls?,
     private val bridge: LibraryBridge = ReflectiveLibraryBridge,
     private val onClose: () -> Unit = {},
+    private val comicReadInvoker: (JmApiClient, String) -> Unit = { apiClient, id -> apiClient.getComicRead(id) },
 ) : Jm3Gateway {
 
     private val client: JmApiClient by lazy(clientProvider)
@@ -393,6 +397,11 @@ class Jm3GatewayImpl internal constructor(
     override fun setTracking(albumId: String) = client.setAlbumSertracking(albumId)
 
     override fun photo(photoId: String): PhotoPages = client.getPhoto(photoId).toPhotoPages()
+
+    override fun recordComicRead(albumId: String) {
+        val target = normalizeAlbumId(albumId) ?: return
+        comicReadInvoker(client, target)
+    }
 
     override fun imageBytes(image: PageImage): ByteArray = client.fetchImageBytes(image.toJmImage())
 

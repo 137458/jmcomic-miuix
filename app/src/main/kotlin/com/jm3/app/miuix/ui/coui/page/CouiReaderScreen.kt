@@ -36,13 +36,14 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 internal fun CouiReaderScreen(
     deps: ScreenDeps,
     photoId: String,
+    albumId: String? = null,
     startPage: Int? = null,
     settings: ReaderSettings,
     onBack: () -> Unit,
     nav: AppRoutes,
     snackbarHostState: SnackbarHostState,
 ) {
-    val entry = rememberReaderEntryScaffoldState(deps = deps, photoId = photoId)
+    val entry = rememberReaderEntryScaffoldState(deps = deps, photoId = photoId, albumId = albumId)
     when (val s = entry.uiState) {
         is ReaderUiState.Loading -> ReaderStateScreen(title = READER_ENTRY_TITLE, onBack = onBack) {
             CouiLoadingGroup(
@@ -73,7 +74,7 @@ internal fun CouiReaderScreen(
                 likedInit = s.liked,
                 settings = settings,
                 onBack = onBack,
-                onOpenChapter = nav::nextChapter,
+                onOpenChapter = { nextPhotoId -> nav.nextChapter(nextPhotoId, s.photo.albumId) },
                 onOpenLogin = nav::login,
                 snackbarHostState = snackbarHostState,
             )

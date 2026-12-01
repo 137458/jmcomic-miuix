@@ -272,4 +272,35 @@ class GatewayExtrasTest {
         assertNull(failure)
         assertEquals(1, closeCount)
     }
+
+    @Test
+    fun 阅读上报_无效相册号不触发底层请求() {
+        val g = Jm3GatewayImpl(
+            clientProvider = { error("无效相册号不应触达客户端") },
+            domainControlsProvider = { null },
+        )
+        g.recordComicRead("")
+        g.recordComicRead("   ")
+        g.recordComicRead("0")
+    }
+
+    @Test
+    fun 阅读上报_有效相册号向comic_read发送请求() {
+        val recorded = mutableListOf<String>()
+        val config = io.github.jukomu.jmcomic.core.config.JmConfiguration.Builder().build()
+        val context = io.github.jukomu.jmcomic.core.net.OkHttpBuilder.build(config)
+        val apiClient = io.github.jukomu.jmcomic.core.client.impl.JmApiClient(
+            config, context.client, context.cookieManager, context.domainManager,
+        )
+        val g = Jm3GatewayImpl(
+            clientProvider = { apiClient },
+            domainControlsProvider = { null },
+            comicReadInvoker = { _, id -> recorded += id },
+        )
+
+        g.recordComicRead(" 123456 ")
+        g.recordComicRead("789")
+
+        assertEquals(listOf("123456", "789"), recorded)
+    }
 }

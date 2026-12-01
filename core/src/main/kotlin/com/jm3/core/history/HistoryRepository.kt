@@ -1,5 +1,10 @@
 package com.jm3.core.history
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
 /** 单条阅读历史。 */
 data class HistoryEntry(
     val photoId: String,
@@ -15,8 +20,13 @@ data class HistoryCursor(
     val photoId: String,
 )
 
+private val EMPTY_HISTORY_VERSION: StateFlow<Long> = MutableStateFlow(0L)
+
 /** 阅读历史存储：按 photoId 去重，按更新时间倒序分页。 */
 interface HistoryRepository {
+    /** 变更版本号：写入/删除/清空后递增，供详情页与观看记录页监听自动刷新。 */
+    val version: StateFlow<Long> get() = EMPTY_HISTORY_VERSION
+
     /** 新增或更新；同 photoId 覆盖并刷新更新时间。 */
     suspend fun upsert(entry: HistoryEntry)
 
@@ -52,9 +62,12 @@ interface HistoryRepository {
 class InMemoryHistoryRepository(private val clock: () -> Long = System::currentTimeMillis) : HistoryRepository {
 
     private val entries = LinkedHashMap<String, HistoryEntry>()
+    private val _version = MutableStateFlow(0L)
+    override val version: StateFlow<Long> = _version.asStateFlow()
 
     override suspend fun upsert(entry: HistoryEntry) {
         entries[entry.photoId] = entry.copy(updatedAt = clock())
+        _version.update { it + 1 }
     }
 
     override suspend fun page(page: Int, pageSize: Int): List<HistoryEntry> {
@@ -90,15 +103,18 @@ class InMemoryHistoryRepository(private val clock: () -> Long = System::currentT
             .mapTo(HashSet()) { it.photoId }
 
     override suspend fun delete(photoId: String) {
-        entries.remove(photoId)
+        if (entries.remove(photoId) != null) _version.update { it + 1 }
     }
 
     override suspend fun deleteAlbum(albumId: String) {
-        entries.values.removeAll { it.albumId == albumId }
+        if (entries.values.removeAll { it.albumId == albumId }) _version.update { it + 1 }
     }
 
     override suspend fun clear() {
-        entries.clear()
+        if (entries.isNotEmpty()) {
+            entries.clear()
+            _version.update { it + 1 }
+        }
     }
 }
 
