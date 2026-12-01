@@ -52,13 +52,27 @@ class DownloadService : Service() {
         if (presentation == null) {
             // 竞态：startForegroundService 之后任务已清空/已完成。
             // Android 12+（minSdk 31）仍要求在 stopSelf 前先调用 startForeground，否则会抛出 ForegroundServiceDidNotStartInTimeException。
-            startForegroundSafely(DownloadNotifier.buildStopping(this))
+            val stopping = runCatching { DownloadNotifier.buildStopping(this) }
+                .onFailure { e -> Log.w(TAG, "构建退场通知失败", e) }
+                .getOrNull()
+            if (stopping != null) {
+                startForegroundSafely(stopping)
+            }
             coordinator.stopAndCancel()
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (startForegroundSafely(DownloadNotifier.build(this, presentation))) {
+        val notification = runCatching { DownloadNotifier.build(this, presentation) }
+            .onFailure { e ->
+                Log.w(TAG, "构建下载前台通知失败，跳过前台切换", e)
+                synchronized(policyLock) {
+                    policy.onServiceStopped()
+                }
+                stopSelf(startId)
+            }
+            .getOrNull() ?: return START_NOT_STICKY
+        if (startForegroundSafely(notification)) {
             synchronized(policyLock) {
                 policy.onServiceForeground()
             }
@@ -152,9 +166,10 @@ class DownloadService : Service() {
                     try {
                         NotificationManagerCompat.from(app)
                             .notify(DownloadNotifier.NOTIFICATION_ID, DownloadNotifier.build(app, presentation))
-                    } catch (e: SecurityException) {
-                        // 权限在检查与投递之间被撤销：跳过本次进度刷新，服务继续运行
-                        Log.w(TAG, "进度通知投递被拒", e)
+                    } catch (e: Throwable) {
+                        if (e is VirtualMachineError) throw e
+                        // 权限撤销或厂商通知接口异常：跳过本次进度刷新，服务继续运行
+                        Log.w(TAG, "进度通知投递失败", e)
                     }
                 },
                 cancelNotification = {

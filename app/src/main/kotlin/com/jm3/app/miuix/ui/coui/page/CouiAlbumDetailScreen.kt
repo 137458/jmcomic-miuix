@@ -81,6 +81,7 @@ import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
+import com.itos.coui.topappbar.TopAppBarButtonGroup
 import com.jm3.app.miuix.data.download.DownloadManager
 import com.jm3.app.miuix.ui.album.rememberAlbumDetailScaffoldState
 import com.jm3.app.miuix.ui.AlbumCoverImage
@@ -200,7 +201,7 @@ internal fun CouiAlbumDetailScreen(
             initialTitle = initialTitle,
             initialCoverUrl = initialCoverUrl,
             onBack = onBack,
-            onOpenReader = nav::readerAt,
+            onOpenReader = { photoId, startPage -> nav.readerAt(photoId, startPage, albumId) },
             onOpenAlbum = nav::album,
             onOpenSearch = nav::search,
             onOpenLogin = nav::login,
@@ -317,17 +318,19 @@ private fun CouiAlbumDetailScreenBody(
                         },
                         actions = {
                             if (loadedDetail != null) {
-                                CouiTopBarAction(
-                                    icon = CouiIcons.Share,
-                                    contentDescription = "分享",
-                                    onClick = { scaffold.share(loadedDetail) },
-                                )
-                                if (loadedDetail.chapters.size > 1) {
+                                TopAppBarButtonGroup {
                                     CouiTopBarAction(
-                                        icon = CouiIcons.Download,
-                                        contentDescription = "下载全部",
-                                        onClick = { scaffold.downloadAll(loadedDetail.id, loadedDetail.chapters) },
+                                        icon = CouiIcons.Share,
+                                        contentDescription = "分享",
+                                        onClick = { scaffold.share(loadedDetail) },
                                     )
+                                    if (loadedDetail.chapters.size > 1) {
+                                        CouiTopBarAction(
+                                            icon = CouiIcons.Download,
+                                            contentDescription = "下载全部",
+                                            onClick = { scaffold.downloadAll(loadedDetail.id, loadedDetail.chapters) },
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -386,11 +389,10 @@ private fun CouiAlbumDetailScreenBody(
 
                         is AlbumUiState.Loaded -> {
                             val detail = albumState.detail
-                            // 匿名函数而不是块内 lambda：可空函数类型下不需要依赖目标类型推断
                             val downloadAllAction: (() -> Unit)? = if (detail.chapters.isEmpty()) {
                                 null
                             } else {
-                                fun() { scaffold.downloadAll(detail.id, detail.chapters) }
+                                { scaffold.downloadAll(detail.id, detail.chapters) }
                             }
                             item(key = "read-actions") {
                                 CouiReadActionsGroup(

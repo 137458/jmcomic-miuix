@@ -39,6 +39,7 @@ import com.jm3.core.session.AuthCall
 import com.jm3.core.model.Jm3User
 import com.jm3.core.session.SessionOutcome
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
@@ -99,11 +100,16 @@ internal fun albumDownloadAll(
     enqueue: (photoId: String, albumId: String, title: String) -> Boolean,
 ): AlbumDownloadOutcome? {
     if (chapters.isEmpty()) return null
+    var validCount = 0
     var accepted = 0
     chapters.forEachIndexed { index, chapter ->
+        val photoId = chapter.id.trim()
+        if (photoId.isEmpty()) return@forEachIndexed
+        validCount++
         val title = ChapterLabels.chapterTitle(chapter.title, index)
-        if (enqueue(chapter.id, albumId, title)) accepted++
+        if (enqueue(photoId, albumId, title)) accepted++
     }
+    if (validCount == 0) return null
     return AlbumDownloadOutcome(accepted, albumBatchDownloadMessage(accepted))
 }
 
@@ -186,7 +192,9 @@ internal class AlbumDetailScaffoldState internal constructor(
 
     /** 单话下载。 */
     fun downloadChapter(chapter: Chapter, albumId: String, title: String) {
-        val accepted = downloadManager.enqueueChapter(chapter.id, albumId, title)
+        val photoId = chapter.id.trim()
+        if (photoId.isEmpty()) return
+        val accepted = downloadManager.enqueueChapter(photoId, albumId, title)
         scope.launch { snackbarHostState.showSnackbar(albumChapterDownloadMessage(accepted)) }
     }
 
@@ -268,6 +276,10 @@ internal fun rememberAlbumDetailScaffoldState(
     // 登录态变化会重装详情；首屏装载交给状态持有者统一编排
     LaunchedEffect(albumId, userState.value?.uid) {
         stateHolder.loadAll(userState.value?.uid)
+    }
+    // 阅读历史有写入/删除时自动刷新当前作品的续读与已读标记
+    LaunchedEffect(albumId, history) {
+        history.version.drop(1).collect { stateHolder.loadHistory() }
     }
     // 详情页预览：登录且详情就绪后取首章前几页；未登录、无章节、请求失败一律隐藏整块
     val previewPages = remember(albumId) { mutableStateOf<List<PageImage>>(emptyList()) }

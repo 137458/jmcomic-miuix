@@ -149,6 +149,31 @@ class AlbumDetailScaffoldTest {
     }
 
     @Test
+    fun 批量下载_跳过空白章节编号不误入队() {
+        val calls = mutableListOf<String>()
+
+        val allBlank = albumDownloadAll(
+            albumId = "a1",
+            chapters = listOf(chapter(""), chapter("   ")),
+        ) { photoId, _, _ ->
+            calls += photoId
+            true
+        }
+        assertNull(allBlank)
+        assertEquals(emptyList(), calls)
+
+        val mixed = albumDownloadAll(
+            albumId = "a1",
+            chapters = listOf(chapter(" "), chapter("c2", title = "第二话")),
+        ) { photoId, _, _ ->
+            calls += photoId
+            true
+        }
+        assertEquals(AlbumDownloadOutcome(accepted = 1, message = "已加入下载队列（1 个章节）"), mixed)
+        assertEquals(listOf("c2"), calls)
+    }
+
+    @Test
     fun 单话下载_入队成功与已存在两种反馈() {
         assertEquals("已加入下载队列", albumChapterDownloadMessage(accepted = true))
         assertEquals("该章节已在下载队列或已下载", albumChapterDownloadMessage(accepted = false))

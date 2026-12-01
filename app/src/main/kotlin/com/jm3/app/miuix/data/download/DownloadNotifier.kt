@@ -116,15 +116,36 @@ internal object DownloadNotifier {
         }
     }
 
+    internal inline fun <T> buildNotificationWithFallback(
+        primary: () -> T,
+        onFallback: (Throwable) -> Unit = {},
+        fallback: () -> T,
+    ): T = try {
+        primary()
+    } catch (failure: Throwable) {
+        if (failure is VirtualMachineError) throw failure
+        onFallback(failure)
+        fallback()
+    }
+
     /**
      * 前台服务通知：内容全部来自 [presentation]，本方法不再参与「展示哪条任务」的判定。
+     *
+     * Android 16+ 尝试提升型持续通知，任一 ROM 差异（NoSuchMethodError / NoSuchFieldError /
+     * 参数校验异常等）一律回退 NotificationCompat，避免把前台服务主线程带崩。
      */
     fun build(context: Context, presentation: DownloadPresentation): Notification {
         ensureChannel(context)
         val content = content(context, presentation)
         val intent = contentIntent(context)
         return if (Build.VERSION.SDK_INT >= 36) {
-            buildPromoted(context, content, intent)
+            buildNotificationWithFallback(
+                primary = { buildPromoted(context, content, intent) },
+                onFallback = { failure ->
+                    Log.w("DownloadNotifier", "提升型通知构建失败，自动降级兼容通知", failure)
+                },
+                fallback = { buildCompat(context, content, intent) },
+            )
         } else {
             buildCompat(context, content, intent)
         }
@@ -210,22 +231,28 @@ internal object DownloadNotifier {
             .applyCommon(content, contentIntent)
             .applyMeter(content.meter)
             .setShortCriticalText(content.shortText)
-        // 只有 16.1 及以上才有 setRequestPromotedOngoing：16.0 设备上直接调用会 NoSuchMethodError，
-        // 而本方法由 onStartCommand 直调、异常没人接，会把前台服务整体带崩。
-        if (supportsPromotedOngoing()) {
-            builder.setRequestPromotedOngoing(true)
-        }
+        // 36.1 专属 API 隔离到独立内部类，避免 36.0 / 厂商 ROM 在校验 buildPromoted 时触发链接错误。
+        PromotedOngoingApi36_1.applyIfSupported(builder)
         return builder.build()
     }
 
     /**
-     * 提升型持续通知只从 Android 16.1（API 36.1）起可用：setRequestPromotedOngoing 是 36.1 新增，
-     * 而模拟器/真机上的 16.0 只有 setShortCriticalText（36.0）。
-     * SDK_INT_FULL 本身是 36 新增的静态字段，必须先判 SDK_INT >= 36 短路，否则低版本会 NoSuchFieldError。
+     * Android 16.1（API 36.1）专属调用隔离：仅在支持提升型持续通知时请求胶囊态，
+     * 任一字段/方法缺失静默忽略，保留 36.0 基础进度通知。
      */
     @RequiresApi(36)
-    private fun supportsPromotedOngoing(): Boolean =
-        Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
+    private object PromotedOngoingApi36_1 {
+        fun applyIfSupported(builder: Notification.Builder) {
+            try {
+                if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+                    builder.setRequestPromotedOngoing(true)
+                }
+            } catch (failure: Throwable) {
+                if (failure is VirtualMachineError) throw failure
+                Log.w("DownloadNotifier", "提升型持续通知标记不可用，保留普通通知", failure)
+            }
+        }
+    }
 
     /** Android 8~15：NotificationCompat 进度形态（indeterminate 表示 total 尚未解析出来）。 */
     private fun buildCompat(

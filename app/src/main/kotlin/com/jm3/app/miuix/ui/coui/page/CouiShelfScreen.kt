@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.Dialog
+import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.jm3.app.miuix.ScreenDeps
@@ -45,6 +46,7 @@ import com.jm3.app.miuix.ui.coui.component.CouiWorkGridCard
 import com.jm3.app.miuix.ui.coui.component.couiDestructiveConfirmAction
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
 import com.jm3.app.miuix.ui.coui.component.couiPressable
+import com.jm3.app.miuix.ui.coui.component.rememberCouiScreenScrollBehavior
 import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
@@ -88,9 +90,15 @@ internal fun CouiShelfScreen(
         // 首帧还没拿到下载快照：先给加载态，避免空列表一闪
         val loaded = shelf.loaded
 
+        val scrollBehavior = rememberCouiScreenScrollBehavior(
+            canScroll = { gridState.canScrollForward || gridState.canScrollBackward },
+        )
+
         CouiScreenScaffold(
             title = SHELF_TITLE,
             onBack = onBack,
+            scrollBehavior = scrollBehavior,
+            horizontalPadding = CouiPageDefaults.horizontalMargin,
         ) { innerPadding ->
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
@@ -135,7 +143,11 @@ internal fun CouiShelfScreen(
                                     albumId = albumId,
                                     row = row,
                                     subtitle = shelfSummary(record, row, label),
-                                    onClick = { if (shelf.performPrimaryAction(record, row)) nav.reader(record.photoId) },
+                                    onClick = {
+                                        if (shelf.performPrimaryAction(record, row)) {
+                                            nav.reader(record.photoId, record.albumId)
+                                        }
+                                    },
                                     onDelete = { shelf.requestDelete(record) },
                                     actionLabel = stringResource(row.action.contentDescriptionRes()),
                                 )

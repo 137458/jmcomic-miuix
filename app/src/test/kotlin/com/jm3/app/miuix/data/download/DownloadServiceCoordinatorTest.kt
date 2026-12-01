@@ -95,4 +95,23 @@ class DownloadServiceCoordinatorTest {
 
         assertEquals(listOf("cancel"), posted, "policy 非运行态时 publish 必须被忽略")
     }
+
+    @Test
+    fun `提升型通知构建抛出链接错误或运行异常时自动降级兼容通知`() {
+        val fromLinkageError = DownloadNotifier.buildNotificationWithFallback(
+            primary = { throw NoSuchMethodError("setRequestPromotedOngoing") },
+            fallback = { "compat-from-linkage" },
+        )
+        val fromFieldError = DownloadNotifier.buildNotificationWithFallback(
+            primary = { throw NoSuchFieldError("BAKLAVA_1") },
+            fallback = { "compat-from-field" },
+        )
+        val fromRuntime = DownloadNotifier.buildNotificationWithFallback(
+            primary = { throw IllegalArgumentException("short critical text rejected") },
+            fallback = { "compat-from-runtime" },
+        )
+        assertEquals("compat-from-linkage", fromLinkageError)
+        assertEquals("compat-from-field", fromFieldError)
+        assertEquals("compat-from-runtime", fromRuntime)
+    }
 }
