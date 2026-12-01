@@ -224,9 +224,14 @@ private fun SnackbarHostState.asWatchHistoryNotices(): WatchHistoryNotices {
     }
 }
 
+/** 云端观看记录自动首载判定：仅在对应页签激活且用户已登录时拉取首页。 */
+internal fun shouldAutoLoadWatchHistory(enabled: Boolean, loggedIn: Boolean): Boolean =
+    enabled && loggedIn
+
 /**
  * 观看历史页唯一入口：接 [ScreenDeps]，把 loader 与首屏加载挂成效果。
  *
+ * @param enabled 页签是否处于激活状态；未激活时不自动发请求，避免在本地历史页签空跑云端接口
  * @param onOpenLogin 会话失效时打开登录屏（两皮肤都指向同一个路由）
  */
 @Composable
@@ -234,6 +239,7 @@ internal fun rememberWatchHistoryScaffoldState(
     deps: ScreenDeps,
     snackbarHostState: SnackbarHostState,
     onOpenLogin: () -> Unit,
+    enabled: Boolean = true,
 ): WatchHistoryScaffoldState {
     val scope = rememberCoroutineScope()
     // 账号或分页模式一变就换一个 loader：新实例从空列表起，旧账号的条目不会残留在屏上
@@ -247,6 +253,12 @@ internal fun rememberWatchHistoryScaffoldState(
             onSessionExpired = onOpenLogin,
         )
     }
-    LaunchedEffect(state) { state.loadFirstPage() }
+    var loaded by remember(state) { mutableStateOf(false) }
+    LaunchedEffect(state, enabled, user?.uid) {
+        if (!loaded && shouldAutoLoadWatchHistory(enabled = enabled, loggedIn = user != null)) {
+            loaded = true
+            state.loadFirstPage()
+        }
+    }
     return state
 }

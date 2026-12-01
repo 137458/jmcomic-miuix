@@ -59,7 +59,6 @@ import com.jm3.app.miuix.ui.UpdateScreen
 import com.jm3.app.miuix.ui.loadCurrentVersion
 import com.jm3.app.miuix.ui.openUpdateReleasePage
 import com.jm3.app.miuix.ui.TrackingScreen
-import com.jm3.app.miuix.ui.WatchHistoryScreen
 import com.jm3.app.miuix.ui.WeekScreen
 import com.jm3.app.miuix.ui.WideLayout
 import com.jm3.app.miuix.ui.NotificationsScreen
@@ -87,7 +86,6 @@ import com.jm3.app.miuix.ui.coui.page.CouiShelfScreen
 import com.jm3.app.miuix.ui.coui.page.CouiTasksScreen
 import com.jm3.app.miuix.ui.coui.page.CouiTrackingScreen
 import com.jm3.app.miuix.ui.coui.page.CouiUpdateScreen
-import com.jm3.app.miuix.ui.coui.page.CouiWatchHistoryScreen
 import com.jm3.app.miuix.ui.coui.page.CouiWeekScreen
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
 import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget

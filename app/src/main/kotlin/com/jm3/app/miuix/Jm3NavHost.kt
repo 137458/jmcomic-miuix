@@ -23,7 +23,6 @@ import com.jm3.app.miuix.ui.ShelfScreen
 import com.jm3.app.miuix.ui.TasksScreen
 import com.jm3.app.miuix.ui.UpdateScreen
 import com.jm3.app.miuix.ui.TrackingScreen
-import com.jm3.app.miuix.ui.WatchHistoryScreen
 import com.jm3.app.miuix.ui.WeekScreen
 import com.jm3.app.miuix.ui.NotificationsScreen
 import com.jm3.app.miuix.ui.coui.page.CouiAlbumDetailScreen
@@ -47,7 +46,6 @@ import com.jm3.app.miuix.ui.coui.page.CouiShelfScreen
 import com.jm3.app.miuix.ui.coui.page.CouiTasksScreen
 import com.jm3.app.miuix.ui.coui.page.CouiTrackingScreen
 import com.jm3.app.miuix.ui.coui.page.CouiUpdateScreen
-import com.jm3.app.miuix.ui.coui.page.CouiWatchHistoryScreen
 import com.jm3.app.miuix.ui.coui.page.CouiWeekScreen
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.route.SkinRoute
@@ -151,14 +149,18 @@ internal fun Jm3NavHost(
                     HistoryScreen(
                         deps = deps,
                         onBack = back,
+                        snackbarHostState = snackbarHostState,
                         nav = nav,
+                        initialTab = 0,
                     )
                 },
                 colorOs = {
                     CouiHistoryScreen(
                         deps = deps,
                         onBack = back,
+                        snackbarHostState = snackbarHostState,
                         nav = nav,
+                        initialTab = 0,
                     )
                 },
             )
@@ -365,19 +367,21 @@ internal fun Jm3NavHost(
             SkinRoute(
                 uiSkin = uiSkin,
                 hyperOs = {
-                    WatchHistoryScreen(
+                    HistoryScreen(
                         deps = deps,
                         onBack = back,
                         snackbarHostState = snackbarHostState,
                         nav = nav,
+                        initialTab = 1,
                     )
                 },
                 colorOs = {
-                    CouiWatchHistoryScreen(
+                    CouiHistoryScreen(
                         deps = deps,
                         onBack = back,
                         snackbarHostState = snackbarHostState,
                         nav = nav,
+                        initialTab = 1,
                     )
                 },
             )
@@ -458,6 +462,7 @@ internal fun Jm3NavHost(
                     ReaderScreen(
                         deps = deps,
                         photoId = route.photoId,
+                        albumId = route.albumId,
                         startPage = route.startPage,
                         settings = deps.settings,
                         onBack = back,
@@ -469,6 +474,7 @@ internal fun Jm3NavHost(
                     CouiReaderScreen(
                         deps = deps,
                         photoId = route.photoId,
+                        albumId = route.albumId,
                         startPage = route.startPage,
                         settings = deps.settings,
                         onBack = back,

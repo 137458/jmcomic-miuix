@@ -24,6 +24,7 @@ import com.jm3.core.paging.pageLooksFull
 import com.jm3.core.paging.pagerTargetPage
 import com.jm3.core.runCatchingSuspending
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -40,6 +41,12 @@ private const val HISTORY_LOAD_FAILED = "历史加载失败"
 private const val HISTORY_DELETE_FAILED = "删除失败"
 private const val HISTORY_CLEAR_FAILED = "清除失败"
 private const val HISTORY_UNDO_FAILED = "撤销失败"
+
+/** 合并后的观看记录页标题与双 Tab 标签：两皮肤共用。 */
+internal const val HISTORY_SCREEN_TITLE: String = "观看记录"
+internal val HISTORY_TABS: List<String> = listOf("本地记录", "云端记录")
+internal const val HISTORY_TAB_LOCAL: Int = 0
+internal const val HISTORY_TAB_CLOUD: Int = 1
 
 /** 删除成功后的提示文案与撤销动作标签：两皮肤一致，Snackbar 通道由页面提供。 */
 internal const val HISTORY_DELETED_MESSAGE: String = "已删除阅读记录"
@@ -234,7 +241,10 @@ internal class HistoryScaffoldState internal constructor(
         if (initialSlice.removed.isEmpty()) return
         val token = requestToken
         scope.launch {
-            val deleteOutcome = runCatchingSuspending { repository.deleteAlbum(albumId) }
+            val deleteOutcome = runCatchingSuspending {
+                repository.deleteAlbum(albumId)
+                lastSelfVersion = repository.version.value
+            }
             if (deleteOutcome.isFailure) {
                 showMessage(HISTORY_DELETE_FAILED)
                 return@launch
@@ -260,6 +270,7 @@ internal class HistoryScaffoldState internal constructor(
             if (isStale(token)) return@launch
             val restoreOutcome = runCatchingSuspending {
                 removed.forEach { repository.upsert(it) }
+                lastSelfVersion = repository.version.value
             }
             if (restoreOutcome.isFailure) {
                 showMessage(HISTORY_UNDO_FAILED)
@@ -290,7 +301,10 @@ internal class HistoryScaffoldState internal constructor(
         if (guarded) pageBusy = false
         scope.launch {
             val outcome = try {
-                runCatchingSuspending { repository.clear() }
+                runCatchingSuspending {
+                    repository.clear()
+                    lastSelfVersion = repository.version.value
+                }
             } finally {
                 clearing = false
             }
@@ -314,9 +328,18 @@ internal class HistoryScaffoldState internal constructor(
             }
         }
     }
+    /** 本页面自身写操作落库后的最新版本号，用来区分外部新写入与本页删除/清空。 */
+    internal var lastSelfVersion: Long = repository.version.value
+        private set
+
+    internal fun onExternalVersionChanged(version: Long) {
+        if (version > lastSelfVersion) {
+            loadFirstPage()
+        }
+    }
 }
 
-/** 建一份与页面同寿的历史骨架状态，并在首帧装第一页。 */
+/** 建一份与页面同寿的历史骨架状态，并在首帧装第一页，同时监听外部写入自动刷新。 */
 @Composable
 internal fun rememberHistoryScaffoldState(
     repository: HistoryRepository,
@@ -344,6 +367,11 @@ internal fun rememberHistoryScaffoldState(
     }
     LaunchedEffect(state) {
         state.loadFirstPage()
+    }
+    LaunchedEffect(state, repository) {
+        repository.version.drop(1).collect { version ->
+            state.onExternalVersionChanged(version)
+        }
     }
     return state
 }

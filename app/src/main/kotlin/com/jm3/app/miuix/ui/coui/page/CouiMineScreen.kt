@@ -101,7 +101,6 @@ internal fun CouiMineScreen(
     onOpenTracking: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenTasks: () -> Unit,
-    onOpenWatchHistory: () -> Unit,
     onOpenForum: () -> Unit,
     onOpenNovel: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -175,7 +174,12 @@ internal fun CouiMineScreen(
                     onClick = { state.enter(MineEntry.Favorites, onOpenFavorites) },
                 )
                 Divider(startIndent = MineDividerStartIndent)
-                MineNavRow(icon = CouiIcons.History, title = "阅读历史", onClick = { state.enter(MineEntry.History, onOpenHistory) })
+                MineNavRow(
+                    icon = CouiIcons.History,
+                    title = "观看记录",
+                    summary = "本地与云端阅读足迹",
+                    onClick = { state.enter(MineEntry.History, onOpenHistory) },
+                )
                 Divider(startIndent = MineDividerStartIndent)
                 // 下载队列在途时行尾留一个圆点，不用进书架页确认进度
                 MineNavRow(
@@ -183,13 +187,6 @@ internal fun CouiMineScreen(
                     title = "本地书架",
                     dot = activeDownloads > 0,
                     onClick = { state.enter(MineEntry.LocalShelf, onOpenShelf) },
-                )
-                Divider(startIndent = MineDividerStartIndent)
-                MineNavRow(
-                    icon = CouiIcons.Clock,
-                    title = "观看历史",
-                    summary = "账号同步的阅读足迹",
-                    onClick = { state.enter(MineEntry.WatchHistory, onOpenWatchHistory) },
                 )
                 Divider(startIndent = MineDividerStartIndent)
                 MineNavRow(
@@ -428,23 +425,25 @@ private fun MineNavRow(
             }
         },
         trailing = {
-            when {
-                badge > 0 -> MineUnreadCapsule(count = badge)
-                dot -> Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.accent))
-                value != null -> Text(
-                    text = value,
-                    kind = CouiTextKind.ItemValue,
-                    color = scheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    badge > 0 -> MineUnreadCapsule(count = badge)
+                    dot -> Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.accent))
+                    value != null -> Text(
+                        text = value,
+                        kind = CouiTextKind.ItemValue,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                // Item 不自带箭头：可点击行补一个，维持「点进去」的暗示
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = CouiIcons.Forward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = scheme.onSurfaceVariant,
                 )
             }
-            // Item 不自带箭头：可点击行补一个，维持「点进去」的暗示
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = CouiIcons.Forward,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = scheme.onSurfaceVariant,
-            )
         },
         onClick = onClick,
     )

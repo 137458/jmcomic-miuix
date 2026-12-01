@@ -200,7 +200,6 @@ internal fun CouiMainScreen(
                                     onOpenTracking = nav::tracking,
                                     onOpenProfile = nav::profile,
                                     onOpenTasks = nav::tasks,
-                                    onOpenWatchHistory = nav::watchHistory,
                                     onOpenForum = nav::forum,
                                     onOpenNovel = nav::novelList,
                                     onOpenLibrary = nav::library,

@@ -205,7 +205,11 @@ internal fun MineScreen(
             SmallTitle(text = "我的内容")
             Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(horizontal = SectionHorizontalPadding)) {
                 ArrowPreference(title = "我的收藏", onClick = { state.enter(MineEntry.Favorites) { nav.favorites() } })
-                ArrowPreference(title = "阅读历史", onClick = { state.enter(MineEntry.History) { nav.history() } })
+                ArrowPreference(
+                    title = "观看记录",
+                    summary = "本地与云端阅读足迹",
+                    onClick = { state.enter(MineEntry.History) { nav.history() } },
+                )
                 ArrowPreference(title = "小说", summary = "连载小说阅读", onClick = { state.enter(MineEntry.Novel) { nav.novelList() } })
                 ArrowPreference(title = "禁漫书库", summary = "创作者与作品", onClick = { state.enter(MineEntry.Library) { nav.library() } })
                 // 下载队列在途时行尾显示圆点，无需进书架页确认
@@ -241,11 +245,6 @@ internal fun MineScreen(
                     title = "成就任务",
                     summary = "称号与勋章",
                     onClick = { state.enter(MineEntry.Tasks) { nav.tasks() } },
-                )
-                ArrowPreference(
-                    title = "云端观看记录",
-                    summary = "账号同步的阅读足迹",
-                    onClick = { state.enter(MineEntry.WatchHistory) { nav.watchHistory() } },
                 )
                 ArrowPreference(title = "设置", onClick = { state.enter(MineEntry.Settings) { nav.settings() } })
             }

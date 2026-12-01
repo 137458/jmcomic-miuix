@@ -359,4 +359,12 @@ class WatchHistoryScaffoldTest {
         assertEquals("确定要删除《作品w1》的观看记录吗？", watchDeleteMessage(work("w1")))
         assertEquals("确定要删除《海边的鲸娘》的观看记录吗？", watchDeleteMessage(work("w9", "海边的鲸娘")))
     }
+
+    @Test
+    fun `自动加载判定_仅在页签激活且已登录时首载`() {
+        assertTrue(shouldAutoLoadWatchHistory(enabled = true, loggedIn = true))
+        assertFalse(shouldAutoLoadWatchHistory(enabled = true, loggedIn = false))
+        assertFalse(shouldAutoLoadWatchHistory(enabled = false, loggedIn = true))
+        assertFalse(shouldAutoLoadWatchHistory(enabled = false, loggedIn = false))
+    }
 }
