@@ -36,6 +36,7 @@ class ReaderWiringContractTest {
             val enabledByZoom = call.contains("enabled = !pageZoomed") ||
                 call.contains("enabled = pagerGestureEnabled(pageZoomed)")
             assertTrue(enabledByZoom, "$path 的手势开关必须等价于“未放大才接管”，实际：$call")
+            assertTrue(call.contains("flingBehavior"), "$path 必须接入 flingBehavior，实际：$call")
             assertTrue(src.contains("userScrollEnabled = false"), "$path 必须关掉 pager 原生滚动")
         }
     }

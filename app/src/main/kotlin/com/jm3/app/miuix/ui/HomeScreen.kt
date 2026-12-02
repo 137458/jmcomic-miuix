@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +48,7 @@ import com.jm3.app.miuix.ui.glass.GlassFabItem
 import com.jm3.app.miuix.ui.glass.GlassFloatingActionBar
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
 import com.jm3.app.miuix.ui.glass.GlassScaffold
+import com.jm3.app.miuix.ui.glass.GlassSearchClearButton
 import com.jm3.app.miuix.ui.glass.GlassSearchInputField
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
 import com.jm3.app.miuix.ui.glass.LocalFloatingBarContentPadding
@@ -77,7 +77,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.SearchBar
-import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
@@ -208,11 +207,7 @@ internal fun HomeScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         if (state.query.isNotEmpty()) {
-                                            SearchClearButton(
-                                                onClick = { state.editedInput("") },
-                                                contentDescription = "清空输入",
-                                                modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp),
-                                            )
+                                            GlassSearchClearButton(onClick = { state.editedInput("") })
                                         }
                                         IconButton(
                                             onClick = { state.showSearchHelp = true },
@@ -451,7 +446,7 @@ internal fun HomeScreen(
             summary = "用空格与 +/- 组合关键词，可缩小搜索范围。",
             onDismissRequest = { state.showSearchHelp = false },
         ) {
-            Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 BasicComponent(title = "全彩 人妻", summary = "同时包含这两个关键词（空格分隔）")
                 BasicComponent(title = "全彩 +人妻", summary = "两个关键词都必须包含")
                 BasicComponent(title = "全彩 -人妻", summary = "包含「全彩」，排除「人妻」")

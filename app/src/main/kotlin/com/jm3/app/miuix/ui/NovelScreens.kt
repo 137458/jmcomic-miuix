@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +65,7 @@ import com.jm3.app.miuix.ui.glass.CollapsibleSearchAction
 import com.jm3.app.miuix.ui.glass.CollapsibleSearchBar
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
 import com.jm3.app.miuix.ui.glass.GlassScaffold
+import com.jm3.app.miuix.ui.glass.GlassSearchClearButton
 import com.jm3.app.miuix.ui.glass.GlassSearchInputField
 import com.jm3.app.miuix.ui.glass.GlassSmallTopAppBar
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
@@ -96,10 +96,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.FloatingToolbar
 import top.yukonga.miuix.kmp.basic.SearchBar
-import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -368,16 +366,13 @@ internal fun NovelListScreen(
                                 label = "搜索小说",
                                 trailingIcon = if (query.isNotEmpty()) {
                                     {
-                                        Box(modifier = Modifier.padding(end = 4.dp)) {
-                                            SearchClearButton(
-                                                onClick = {
-                                                    query = ""
-                                                    appliedQuery = ""
-                                                },
-                                                contentDescription = "清空输入",
-                                                modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp),
-                                            )
-                                        }
+                                        GlassSearchClearButton(
+                                            onClick = {
+                                                query = ""
+                                                appliedQuery = ""
+                                            },
+                                            modifier = Modifier.padding(end = 4.dp),
+                                        )
                                     }
                                 } else {
                                     null

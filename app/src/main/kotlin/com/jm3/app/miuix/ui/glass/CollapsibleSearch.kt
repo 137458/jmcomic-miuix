@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +53,7 @@ import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -286,6 +288,20 @@ fun GlassSearchInputField(
             modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
         )
     }
+}
+
+/** 玻璃搜索框尾部清空按钮：统一 44dp 最小触控热区，供首页/资料库/小说搜索复用。 */
+@Composable
+fun GlassSearchClearButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "清空输入",
+) {
+    SearchClearButton(
+        onClick = onClick,
+        contentDescription = contentDescription,
+        modifier = modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp),
+    )
 }
 
 /** 折叠后的再唤入口：放进 `GlassTopAppBar` 的 actions，完全收起后才出现。 */

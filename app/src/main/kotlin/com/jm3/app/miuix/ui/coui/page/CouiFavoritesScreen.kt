@@ -5,7 +5,6 @@ package com.jm3.app.miuix.ui.coui.page
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -52,7 +51,6 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
-import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.GlassSnackbarHost
@@ -546,16 +544,22 @@ internal fun CouiFavoritesScreen(
                             color = scheme.onSurfaceVariant,
                             maxLines = 2,
                             textAlign = TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 8.dp),
                         )
                     }
                 } else {
-                    val moveChoiceItems = movableFolders.map { folder ->
+                    val distinctFolders = movableFolders.distinctBy { it.id }
+                    val moveChoiceItems = distinctFolders.map { folder ->
                         CouiSingleChoiceItem(
                             value = folder.id,
                             text = folder.name.ifBlank { "未命名收藏夹" },
                             enabled = !moveOps.busy,
                         )
+                    }
+                    val moveDialogColors = CouiDialogDefaults.themeColors(CouiKitTheme.isDark).let { base ->
+                        if (moveOps.errorMessage != null) base.copy(message = destructive) else base
                     }
                     SingleChoiceDialog(
                         visible = moveOps.visible,
@@ -564,7 +568,7 @@ internal fun CouiFavoritesScreen(
                         items = moveChoiceItems,
                         selectedValue = null,
                         onItemSelected = { folderId ->
-                            val folder = movableFolders.firstOrNull { it.id == folderId } ?: return@SingleChoiceDialog
+                            val folder = distinctFolders.firstOrNull { it.id == folderId } ?: return@SingleChoiceDialog
                             if (!moveOps.busy) state.moveToFolder(folder.id, folder.name)
                         },
                         onDismissRequest = { state.dismissMove() },
@@ -578,6 +582,7 @@ internal fun CouiFavoritesScreen(
                                 ),
                             ),
                         ),
+                        colors = moveDialogColors,
                         material = couiDialogMaterial(),
                     )
                 }
@@ -752,7 +757,7 @@ private fun CouiFavoritesTextField(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 8.dp)
             .clip(shape)
             .background(scheme.container)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -789,6 +794,8 @@ private fun CouiFavoritesInlineError(message: String?, color: androidx.compose.u
         color = color,
         maxLines = 3,
         textAlign = TextAlign.Start,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 4.dp),
     )
 }

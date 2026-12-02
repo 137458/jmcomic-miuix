@@ -148,6 +148,7 @@ internal fun favoriteFolderOptions(folders: Map<String, String>): List<FavoriteF
         .mapNotNull { (key, name) -> key.toIntOrNull()?.let { FavoriteFolderOption(it, name) } }
         .filter { it.id != FAVORITE_FOLDER_ALL_ID }
         .sortedBy { it.id }
+        .distinctBy { it.id }
         .forEach { add(it) }
 }
 

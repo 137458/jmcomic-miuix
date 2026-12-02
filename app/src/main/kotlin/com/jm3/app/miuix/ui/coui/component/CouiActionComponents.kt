@@ -75,7 +75,6 @@ import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionColors
 import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.effect.CouiContour
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingShadow
@@ -512,6 +511,15 @@ internal fun Modifier.couiSwitchRow(
         )
 }
 
+// coui-0.0.1-alpha20 未公开次级按钮色板工厂（DialogButtonDefaults 为库内 internal），此处按库次级表面规范显式命名。
+private val CouiDialogSecondarySurfaceMaterialDark = Color(0x33FFFFFF)
+private val CouiDialogSecondarySurfaceMaterialLight = Color(0xA6FFFFFF)
+private val CouiDialogSecondarySurfaceSolidDark = Color(0xFF353535)
+private val CouiDialogSecondarySurfaceSolidLight = Color(0xFFEBEBEB)
+private val CouiDialogSecondaryDisabledSurfaceDark = Color(0x1AFFFFFF)
+private val CouiDialogSecondaryDisabledSurfaceLight = Color(0x14000000)
+private const val COUI_DIALOG_SECONDARY_DISABLED_CONTENT_ALPHA = 0.38f
+
 /**
  * 破坏性次级弹窗操作：保留 COUI 原生次级按钮材质与轮廓，文字使用主题破坏性配色。
  */
@@ -524,12 +532,16 @@ internal fun couiDestructiveSecondaryAction(
     onClick: () -> Unit,
 ): CouiDialogAction {
     val surfaceColor = when {
-        hasMaterial && dark -> Color(0x33FFFFFF)
-        hasMaterial -> Color(0xA6FFFFFF)
-        dark -> Color(0xFF353535)
-        else -> Color(0xFFEBEBEB)
+        hasMaterial && dark -> CouiDialogSecondarySurfaceMaterialDark
+        hasMaterial -> CouiDialogSecondarySurfaceMaterialLight
+        dark -> CouiDialogSecondarySurfaceSolidDark
+        else -> CouiDialogSecondarySurfaceSolidLight
     }
-    val disabledSurface = if (dark) Color(0x1AFFFFFF) else Color(0x14000000)
+    val disabledSurface = if (dark) {
+        CouiDialogSecondaryDisabledSurfaceDark
+    } else {
+        CouiDialogSecondaryDisabledSurfaceLight
+    }
     return CouiDialogAction(
         text = text,
         enabled = enabled,
@@ -538,7 +550,7 @@ internal fun couiDestructiveSecondaryAction(
             surface = surfaceColor,
             content = destructiveColor,
             disabledSurface = disabledSurface,
-            disabledContent = destructiveColor.copy(alpha = 0.38f),
+            disabledContent = destructiveColor.copy(alpha = COUI_DIALOG_SECONDARY_DISABLED_CONTENT_ALPHA),
         ),
         onClick = onClick,
     )

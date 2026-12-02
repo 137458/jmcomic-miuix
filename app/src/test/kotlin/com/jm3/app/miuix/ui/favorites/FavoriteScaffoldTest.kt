@@ -495,4 +495,17 @@ class FavoriteScaffoldTest {
         assertEquals(next, favoriteFoldersAfter(current, next))
         assertEquals(listOf("全部", "历史", "音乐"), favoriteFolderOptions(favoriteFoldersAfter(current, next)).map { it.name })
     }
+
+    @Test
+    fun `等价数字键解析后按 id 去重且保留首项名称`() {
+        val options = favoriteFolderOptions(linkedMapOf("01" to "首选", "1" to "重复", "02" to "次选"))
+        assertEquals(
+            listOf(
+                FavoriteFolderOption(FAVORITE_FOLDER_ALL_ID, FAVORITE_FOLDER_ALL_NAME),
+                FavoriteFolderOption(1, "首选"),
+                FavoriteFolderOption(2, "次选"),
+            ),
+            options,
+        )
+    }
 }

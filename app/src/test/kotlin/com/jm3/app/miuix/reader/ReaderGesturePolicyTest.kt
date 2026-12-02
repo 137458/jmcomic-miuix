@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 /**
  * 放大阅读时谁接管翻页手势。
  *
- * 两套皮肤的 HorizontalPager 都写着 pagerGestureOverride(pagerState, enabled = !pageZoomed)，
+ * 两套皮肤的 HorizontalPager 都写着 pagerGestureOverride(pagerState, flingBehavior, enabled = !pageZoomed)，
  * 而 pageZoomed 本身来自 isPageZoomed 的阈值判定；阈值与手势开关必须同一口径，
  * 否则放大到一半的画面会被 pager 抢走拖拽，平移变成翻页。
  */

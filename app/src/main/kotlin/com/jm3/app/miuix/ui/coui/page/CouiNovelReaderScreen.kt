@@ -47,6 +47,8 @@ import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.Divider
+import com.itos.coui.motion.couiScaleVisibility
+import com.itos.coui.motion.rememberCouiScaleVisibility
 import com.itos.coui.picker.WheelPicker
 import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiCapsuleShape
@@ -507,7 +509,8 @@ private fun CouiNovelReaderContent(
             }
         }
 
-        if (bottomHudVisible) {
+        val bottomHudScale = rememberCouiScaleVisibility(bottomHudVisible)
+        if (bottomHudScale.isPresent) {
             ReaderHudBar(
                 backdrop = hudBackdrop,
                 modifier = Modifier
@@ -515,7 +518,8 @@ private fun CouiNovelReaderContent(
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = ReaderHudBarVerticalMargin)
                     .fillMaxWidth()
-                    .readableWidth(),
+                    .readableWidth()
+                    .couiScaleVisibility(bottomHudScale),
                 height = ReaderHudBottomHeight,
                 placement = CouiReaderHudPlacement.BOTTOM,
                 diagnosticName = "novelHud/bottom",
@@ -529,26 +533,28 @@ private fun CouiNovelReaderContent(
                         icon = CouiIcons.Settings,
                         label = "字号",
                         modifier = Modifier.weight(1f),
+                        enabled = bottomHudVisible,
                         onClick = { modalState = modalState.open(CouiReaderModal.FONT_SIZE) },
                     )
                     ReaderHudAction(
                         icon = CouiIcons.Back,
                         label = "上一章",
                         modifier = Modifier.weight(1f),
-                        enabled = prevChapter != null,
+                        enabled = bottomHudVisible && prevChapter != null,
                         onClick = { goTo(prevChapter) },
                     )
                     ReaderHudAction(
                         icon = CouiIcons.Forward,
                         label = "下一章",
                         modifier = Modifier.weight(1f),
-                        enabled = nextChapter != null,
+                        enabled = bottomHudVisible && nextChapter != null,
                         onClick = { goTo(nextChapter) },
                     )
                     ReaderHudAction(
                         icon = CouiIcons.Comment,
                         label = "评论",
                         modifier = Modifier.weight(1f),
+                        enabled = bottomHudVisible,
                         onClick = {
                             commentsNotice = null
                             modalState = modalState.open(CouiReaderModal.COMMENTS)
@@ -559,6 +565,7 @@ private fun CouiNovelReaderContent(
                         label = "收藏",
                         modifier = Modifier.weight(1f),
                         active = favorited,
+                        enabled = bottomHudVisible,
                         onClick = ::toggleFavorite,
                     )
                 }
