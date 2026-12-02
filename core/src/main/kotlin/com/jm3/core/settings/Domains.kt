@@ -24,10 +24,9 @@ object Domains {
         if (!host.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '.' || it == '-' }) {
             return null
         }
-        val valid = runCatching {
-            HttpUrl.Builder().scheme("https").host(host).build().host.isNotEmpty()
-        }.getOrDefault(false)
-        return if (valid) host else null
+        return runCatching {
+            HttpUrl.Builder().scheme("https").host(host).build().host.takeIf { it.isNotEmpty() }
+        }.getOrNull()
     }
 
     fun normalize(raw: List<String>): List<String> =

@@ -54,4 +54,13 @@ class DomainsTest {
             Domains.normalize(listOf("bad host.com", "中文域名.com", "valid.example", "bad<host>.com", "sub.valid-1.org")),
         )
     }
+
+    @Test
+    fun 单域名归一化统一转为小写且同域名忽略大小写去重() {
+        assertEquals("api.example.com", Domains.normalizeSingle("https://API.Example.COM/path"))
+        assertEquals(
+            listOf("api.example.com"),
+            Domains.normalize(listOf("API.Example.COM", "api.example.com", "https://api.example.com/")),
+        )
+    }
 }

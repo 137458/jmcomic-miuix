@@ -55,8 +55,8 @@ class SettingsNormalizationTest {
     fun 线路_写入即归一读回一致() = runTest {
         val r = repo()
         r.setApiDomains(listOf(" https://A.example/ ", "a.example", "B.example/x", "  "))
-        // 与 Domains.normalize 同口径：去协议头/尾斜杠/路径/空白项并去重保序；主机名大小写保持原样。
-        assertEquals(listOf("A.example", "a.example", "B.example"), r.apiDomains())
+        // 与 Domains.normalize 同口径：去协议头/尾斜杠/路径/空白项、统一转小写并去重保序。
+        assertEquals(listOf("a.example", "b.example"), r.apiDomains())
     }
 
     @Test
