@@ -27,6 +27,7 @@ import com.jm3.core.settings.WideScreenNavigation
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * 底栏尺寸档 → 需要落盘的显式值。
@@ -74,6 +75,10 @@ class ScreenDeps internal constructor(
     /** 图片地址面：只要图片域名或相册封面地址的屏幕用这个面，不必认识内容方法。 */
     val images: ImageAddressing
         get() = gateway
+
+    /** 设置页线路变更事务的进程级互斥锁（转发自 [ApiDomain]）。 */
+    internal val routeMutationLock: Mutex
+        get() = api.routeMutationLock
 
     val settings: SettingsRepository
         get() = preferences.repository

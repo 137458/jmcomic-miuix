@@ -17,6 +17,9 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -229,6 +232,7 @@ class SettingsScaffoldTest {
             candidates = (listOfNotNull(selected) + custom + "official.example").distinct()
             used = selected ?: candidates.firstOrNull()
         }
+        override val routeMutationLock: Mutex = Mutex()
         val snackbars = mutableListOf<String>()
         val callEvents = mutableListOf<String>()
 
@@ -281,6 +285,7 @@ class SettingsScaffoldTest {
         scope: CoroutineScope,
         port: SettingsScaffoldPort,
         readerSettings: com.jm3.core.settings.ReaderSettings = InMemorySettingsRepository(),
+        logWarn: (String, Throwable?) -> Unit = { _, _ -> },
     ): SettingsScaffoldState =
         SettingsScaffoldState(
             port = port,
@@ -293,6 +298,7 @@ class SettingsScaffoldTest {
             versionName = "2.0.0",
             versionCode = 20000L,
             packageName = "com.jm3.app",
+            logWarn = logWarn,
         )
 
     @Test
@@ -519,5 +525,190 @@ class SettingsScaffoldTest {
         assertEquals("keep.example", state.selectedDomain.value)
         assertEquals("keep.example", base.used)
         assertTrue(base.snackbars.last().startsWith("保存域名失败"))
+    }
+
+    @Test
+    fun `selectLine 写盘成功后不再回读存储，避免回读异常导致误报失败`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("custom.example"))
+        base.settings.setSelectedApiDomain("custom.example")
+        var wroteSelected = false
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun setSelectedApiDomain(domain: String?) {
+                base.setSelectedApiDomain(domain)
+                wroteSelected = true
+            }
+
+            override suspend fun selectedApiDomain(): String? {
+                if (wroteSelected) throw IllegalStateException("写后回读异常")
+                return base.selectedApiDomain()
+            }
+        }
+        val state = newState(this, port)
+        state.enter()
+        advanceUntilIdle()
+
+        state.selectLine("node2.example")
+        advanceUntilIdle()
+
+        assertEquals("node2.example", state.selectedDomain.value)
+        assertEquals("node2.example", base.settings.selectedApiDomain())
+        assertEquals("已固定线路：node2.example", base.snackbars.last())
+        assertFalse(state.applying.value)
+    }
+
+    @Test
+    fun `saveCustomDomains 写盘成功后不再回读存储，避免回读异常导致误报失败`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("keep.example"))
+        var wroteDomains = false
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun setApiDomains(domains: List<String>) {
+                base.setApiDomains(domains)
+                wroteDomains = true
+            }
+
+            override suspend fun apiDomains(): List<String> {
+                if (wroteDomains) throw IllegalStateException("写后回读列表异常")
+                return base.apiDomains()
+            }
+        }
+        val state = newState(this, port)
+        state.enter()
+        advanceUntilIdle()
+
+        state.openCustomDomainsEditor()
+        state.domainsInput.value = "https://New.Example/"
+        state.saveCustomDomains()
+        advanceUntilIdle()
+
+        assertEquals(listOf("new.example"), state.customDomains)
+        assertEquals(listOf("new.example"), base.settings.apiDomains())
+        assertEquals("已保存 1 个自定义域名", base.snackbars.last())
+        assertFalse(state.applying.value)
+    }
+
+    @Test
+    fun `runRouteMutation 需等快照刷新完成后再释放 applying 门控`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setSelectedApiDomain("a.example")
+        val refreshGate = CompletableDeferred<Unit>()
+        var blockRefresh = false
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun <T> callRoutes(block: () -> T): SessionOutcome<T> {
+                if (blockRefresh) refreshGate.await()
+                return base.callRoutes(block)
+            }
+        }
+        val state = newState(this, port)
+        state.enter()
+        advanceUntilIdle()
+
+        blockRefresh = true
+        state.selectLine("b.example")
+        runCurrent()
+
+        assertTrue(state.applying.value, "refreshRouteSnapshot 尚未完成时 applying 不应提前释放")
+        refreshGate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(state.applying.value)
+    }
+
+    @Test
+    fun `退页重建状态后发起的新切线须等待前一次进程级切线完成再串行执行`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("a.example", "b.example"))
+        base.settings.setSelectedApiDomain("a.example")
+        val firstApplyEntered = CompletableDeferred<Unit>()
+        val firstApplyRelease = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) {
+                events += "apply:$selectedDomain"
+                if (selectedDomain == "b.example") {
+                    firstApplyEntered.complete(Unit)
+                    firstApplyRelease.await()
+                }
+                base.applyDomains(apiDomains, selectedDomain)
+            }
+
+            override suspend fun setSelectedApiDomain(domain: String?) {
+                events += "persist:$domain"
+                base.setSelectedApiDomain(domain)
+            }
+        }
+
+        val pageScope1 = CoroutineScope(coroutineContext + SupervisorJob())
+        val state1 = newState(pageScope1, port)
+        state1.enter()
+        advanceUntilIdle()
+        events.clear()
+
+        state1.selectLine("b.example")
+        runCurrent()
+        firstApplyEntered.await()
+        // 模拟退页销毁第一个页面的作用域，但 appScope 内的切线仍在途
+        pageScope1.cancel()
+
+        val pageScope2 = CoroutineScope(coroutineContext + SupervisorJob())
+        val state2 = newState(pageScope2, port)
+        state2.enter()
+        runCurrent()
+        state2.selectLine(null)
+        runCurrent()
+
+        assertEquals(listOf("apply:b.example"), events, "前一次切线未落盘前，后一次切线不得并发进入 applyDomains")
+
+        firstApplyRelease.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("apply:b.example", "persist:b.example", "apply:null", "persist:null"),
+            events,
+        )
+        assertNull(base.settings.selectedApiDomain())
+        assertNull(state2.selectedDomain.value)
+        pageScope2.cancel()
+    }
+
+    @Test
+    fun `写盘失败且回滚热网关或域名列表也失败时记录告警而不静默吞错`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("keep.example"))
+        base.settings.setSelectedApiDomain("keep.example")
+        val warnings = mutableListOf<String>()
+        var applyCount = 0
+        var setDomainsCount = 0
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) {
+                applyCount++
+                if (applyCount == 2) throw IllegalStateException("回滚网关失败")
+                base.applyDomains(apiDomains, selectedDomain)
+            }
+
+            override suspend fun setApiDomains(domains: List<String>) {
+                setDomainsCount++
+                if (setDomainsCount == 2) throw IllegalStateException("回滚列表失败")
+                base.setApiDomains(domains)
+            }
+
+            override suspend fun setSelectedApiDomain(domain: String?) {
+                throw IllegalStateException("清空固定线路写盘失败")
+            }
+        }
+        val state = newState(this, port, logWarn = { msg, _ -> warnings += msg })
+        state.enter()
+        advanceUntilIdle()
+        applyCount = 0
+        setDomainsCount = 0
+
+        state.openCustomDomainsEditor()
+        state.domainsInput.value = "new.example"
+        state.saveCustomDomains()
+        advanceUntilIdle()
+
+        assertEquals(2, warnings.size)
+        assertTrue(warnings.any { it.contains("回滚域名列表") })
+        assertTrue(warnings.any { it.contains("回滚热网关") })
     }
 }

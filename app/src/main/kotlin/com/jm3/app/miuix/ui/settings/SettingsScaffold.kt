@@ -25,6 +25,7 @@ import com.jm3.app.miuix.ui.rememberWindowDpSize
 import com.jm3.app.miuix.ui.resolvePaginationSelection
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.toLayoutDpInt
+import com.jm3.core.Jm3Log
 import com.jm3.core.reader.ReaderSpreadPolicy
 import com.jm3.core.runCatchingSuspending
 import com.jm3.core.session.SessionOutcome
@@ -42,6 +43,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
 /*
@@ -372,6 +375,7 @@ private fun rememberSettingsScaffoldFields(): SettingsScaffoldFields = SettingsS
 internal interface SettingsScaffoldPort {
     val paginationMode: PaginationMode
     val appScope: CoroutineScope
+    val routeMutationLock: Mutex
 
     suspend fun apiDomains(): List<String>
     suspend fun setApiDomains(domains: List<String>)
@@ -399,6 +403,7 @@ private fun ScreenDeps.asSettingsPort(snackbarHostState: SnackbarHostState): Set
     return object : SettingsScaffoldPort {
         override val paginationMode: PaginationMode get() = deps.paginationMode
         override val appScope: CoroutineScope get() = deps.appScope
+        override val routeMutationLock: Mutex get() = deps.routeMutationLock
         override suspend fun apiDomains(): List<String> = deps.settings.apiDomains()
         override suspend fun setApiDomains(domains: List<String>) = deps.settings.setApiDomains(domains)
         override suspend fun selectedApiDomain(): String? = deps.settings.selectedApiDomain()
@@ -436,6 +441,7 @@ internal class SettingsScaffoldState internal constructor(
     val versionName: String,
     private val versionCode: Long,
     private val packageName: String,
+    private val logWarn: (String, Throwable?) -> Unit = { message, cause -> Jm3Log.warn("Settings", message, cause) },
 ) {
     private var probeJob: Job? = null
     private var probeToken: Int = 0
@@ -597,24 +603,30 @@ internal class SettingsScaffoldState internal constructor(
         }
     }
 
-    /** 在弹窗内切换线路模式（null 为自动选择，非空为固定节点）。先切线生效再落盘，防止三方状态分裂。 */
+    /** 串行执行线路或自定义域名变更：通过进程级互斥锁隔离跨页并发，在 appScope 内完成切线与落盘，待快照刷新后再释放门控并提示结果。 */
     private fun <T> runRouteMutation(
         mutate: suspend () -> T,
-        onSuccess: suspend (T) -> Unit,
-        onFailure: suspend (Throwable) -> Unit,
+        onSuccess: suspend (T) -> String,
+        onFailure: suspend (Throwable) -> String,
     ) {
         if (applying.value) return
         cancelActiveProbe()
         applying.value = true
         scope.launch {
-            val result = try {
-                port.appScope.async {
-                    runCatchingSuspending { mutate() }
+            val message = try {
+                val result = port.appScope.async {
+                    port.routeMutationLock.withLock {
+                        runCatchingSuspending { mutate() }
+                    }
                 }.await()
+                result.fold(
+                    onSuccess = { onSuccess(it) },
+                    onFailure = { onFailure(it) },
+                )
             } finally {
                 applying.value = false
             }
-            result.onSuccess { onSuccess(it) }.onFailure { onFailure(it) }
+            port.showSnackbar(message)
         }
     }
 
@@ -636,23 +648,24 @@ internal class SettingsScaffoldState internal constructor(
                 } catch (error: Throwable) {
                     if (error is CancellationException) throw error
                     runCatchingSuspending { port.applyDomains(previousCustom, previousSelected) }
+                        .onFailure { rollbackError ->
+                            logWarn("切换线路写盘失败后回滚热网关失败：${rollbackError.javaClass.simpleName}", rollbackError)
+                        }
                     throw error
                 }
-                port.selectedApiDomain()
+                normalized
             },
             onSuccess = { appliedSelected ->
                 fields.selectedDomain.value = appliedSelected
                 fields.linePickerVisible.value = false
                 diagnostics.value = diagnostics.value.copy(errorMessage = null)
                 refreshRouteSnapshot()
-                port.showSnackbar(
-                    if (appliedSelected == null) "已切换为自动选择线路" else "已固定线路：$appliedSelected",
-                )
+                if (appliedSelected == null) "已切换为自动选择线路" else "已固定线路：$appliedSelected"
             },
             onFailure = { error ->
                 fields.selectedDomain.value = runCatchingSuspending { port.selectedApiDomain() }.getOrDefault(fields.selectedDomain.value)
                 refreshRouteSnapshot()
-                port.showSnackbar("切换线路失败：" + failureDetailRef.value(error))
+                "切换线路失败：" + failureDetailRef.value(error)
             },
         )
     }
@@ -692,11 +705,17 @@ internal class SettingsScaffoldState internal constructor(
                     if (error is CancellationException) throw error
                     if (persistedDomains) {
                         runCatchingSuspending { port.setApiDomains(previousCustom) }
+                            .onFailure { rollbackError ->
+                                logWarn("保存域名失败后回滚域名列表落盘失败：${rollbackError.javaClass.simpleName}", rollbackError)
+                            }
                     }
                     runCatchingSuspending { port.applyDomains(previousCustom, previousSelected) }
+                        .onFailure { rollbackError ->
+                            logWarn("保存域名写盘失败后回滚热网关失败：${rollbackError.javaClass.simpleName}", rollbackError)
+                        }
                     throw error
                 }
-                port.apiDomains() to port.selectedApiDomain()
+                applied to nextSelected
             },
             onSuccess = { (applied, appliedSelected) ->
                 fields.customDomainsText.value = Domains.encode(applied)
@@ -706,15 +725,13 @@ internal class SettingsScaffoldState internal constructor(
                 fields.customDomainsVisible.value = false
                 diagnostics.value = diagnostics.value.copy(latency = emptyList(), errorMessage = null)
                 refreshRouteSnapshot()
-                port.showSnackbar(
-                    if (applied.isEmpty()) "已清空自定义域名，恢复官方线路" else "已保存 ${applied.size} 个自定义域名",
-                )
+                if (applied.isEmpty()) "已清空自定义域名，恢复官方线路" else "已保存 ${applied.size} 个自定义域名"
             },
             onFailure = { error ->
                 fields.customDomainsText.value = Domains.encode(runCatchingSuspending { port.apiDomains() }.getOrDefault(customDomains))
                 fields.selectedDomain.value = runCatchingSuspending { port.selectedApiDomain() }.getOrDefault(fields.selectedDomain.value)
                 refreshRouteSnapshot()
-                port.showSnackbar("保存域名失败：" + failureDetailRef.value(error))
+                "保存域名失败：" + failureDetailRef.value(error)
             },
         )
     }

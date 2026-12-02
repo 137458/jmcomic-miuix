@@ -75,6 +75,9 @@ class ApiDomain internal constructor(
     @Volatile
     private var appliedSelectedDomain: String? = null
 
+    /** 设置页线路与域名变更事务的进程级互斥锁：防止快速退页再进并发切线导致磁盘与热网关交叉回滚。 */
+    internal val routeMutationLock = Mutex()
+
     /** 线路切换串行化：网关重建、快照更新、会话迁移与旧网关关闭整体串行，防止并发切换提前关掉仍在使用的网关。 */
     private val domainSwitchLock = Mutex()
 
