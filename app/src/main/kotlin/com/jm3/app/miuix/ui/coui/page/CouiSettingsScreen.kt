@@ -129,13 +129,12 @@ internal fun CouiSettingsScreen(
 ) {
     CouiTheme {
         val scheme = CouiKitTheme.colorScheme
-        // 骨架持有状态机与提交动作；COUI 侧失败提示沿用既有「回显异常原文」的写法
+        // 骨架持有状态机与提交动作；失败提示统一走 failureCopy 中文文案
         val scaffold = rememberSettingsScaffoldState(
             deps = deps,
             nav = nav,
             snackbarHostState = snackbarHostState,
             onBack = onBack,
-            failureDetail = { error -> error?.message ?: "未知错误" },
             // 颜色皮肤保持「5 秒未确认自动复位」的既有行为
             clearConfirmTimeoutMs = SETTINGS_CLEAR_CONFIRM_TIMEOUT_MS,
         )
@@ -385,58 +384,61 @@ internal fun CouiSettingsScreen(
             ),
             dismissAction = CouiDialogAction(
                 text = SettingsSections.linePickerClose,
+                enabled = !scaffold.applying.value,
                 onClick = scaffold::closeLinePicker,
                 style = CouiDialogActionStyle.Secondary,
             ),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 340.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Item(
-                    title = { SettingsRowTitle(SettingsSections.autoLineTitle) },
-                    summary = { SettingsRowSummary(SettingsSections.autoLineSummary) },
-                    trailing = {
-                        if (selectedLine == null) {
-                            Icon(
-                                imageVector = CouiIcons.Check,
-                                contentDescription = "已选中",
-                                modifier = Modifier.size(18.dp),
-                                tint = scheme.accent,
-                            )
-                        }
-                    },
-                    enabled = !scaffold.applying.value,
-                    onClick = { scaffold.selectLine(null) },
-                )
-                Divider()
-                if (nodes.isEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     Item(
-                        title = { SettingsRowSummary(SettingsSections.linePickerEmptyText) },
+                        title = { SettingsRowTitle(SettingsSections.autoLineTitle) },
+                        summary = { SettingsRowSummary(SettingsSections.autoLineSummary) },
+                        trailing = {
+                            if (selectedLine == null) {
+                                Icon(
+                                    imageVector = CouiIcons.Check,
+                                    contentDescription = "已选中",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = scheme.accent,
+                                )
+                            }
+                        },
+                        enabled = !scaffold.applying.value,
+                        onClick = { scaffold.selectLine(null) },
                     )
-                } else {
-                    nodes.forEachIndexed { index, node ->
+                    Divider()
+                    if (nodes.isEmpty()) {
                         Item(
-                            title = { SettingsRowTitle(node.domain) },
-                            summary = {
-                                SettingsRowSummary(SettingsSections.nodeSummaryText(node.isCustom, node.latencyMs))
-                            },
-                            trailing = {
-                                if (selectedLine == node.domain) {
-                                    Icon(
-                                        imageVector = CouiIcons.Check,
-                                        contentDescription = "已选中",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = scheme.accent,
-                                    )
-                                }
-                            },
-                            enabled = !scaffold.applying.value,
-                            onClick = { scaffold.selectLine(node.domain) },
+                            title = { SettingsRowSummary(SettingsSections.linePickerEmptyText) },
                         )
-                        if (index < nodes.lastIndex) Divider()
+                    } else {
+                        nodes.forEachIndexed { index, node ->
+                            Item(
+                                title = { SettingsRowTitle(node.domain) },
+                                summary = {
+                                    SettingsRowSummary(SettingsSections.nodeSummaryText(node.isCustom, node.latencyMs))
+                                },
+                                trailing = {
+                                    if (selectedLine == node.domain) {
+                                        Icon(
+                                            imageVector = CouiIcons.Check,
+                                            contentDescription = "已选中",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = scheme.accent,
+                                        )
+                                    }
+                                },
+                                enabled = !scaffold.applying.value,
+                                onClick = { scaffold.selectLine(node.domain) },
+                            )
+                            if (index < nodes.lastIndex) Divider()
+                        }
                     }
                 }
                 diagnostics.errorMessage?.let { message ->
@@ -481,11 +483,13 @@ internal fun CouiSettingsScreen(
                     .clip(SettingsInputShape)
                     .background(scheme.onSurface.copy(alpha = 0.06f))
                     .padding(horizontal = 14.dp, vertical = 12.dp)
-                    .heightIn(min = 96.dp),
+                    .heightIn(min = 96.dp, max = 180.dp)
+                    .verticalScroll(rememberScrollState()),
             ) {
                 BasicTextField(
                     value = scaffold.domainsInput.value,
                     onValueChange = { scaffold.domainsInput.value = it },
+                    enabled = !scaffold.applying.value,
                     textStyle = CouiKitTheme.typography.body.copy(color = scheme.onSurface),
                     cursorBrush = SolidColor(scheme.accent),
                     modifier = Modifier
@@ -521,7 +525,7 @@ internal fun CouiSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 10.dp),
             ) {
                 // 诊断只报真正生效的项：ColorOS 下取色开关即便存着 true 也不影响取色
                 scaffold.diagnosticLines(themeMode, dynamicColor && dynamicColorSupported).forEach { line ->
@@ -544,7 +548,11 @@ internal fun CouiSettingsScreen(
                     text = SettingsSections.clearConfirmLabel(scaffold.clearing.value),
                     enabled = !scaffold.clearing.value,
                 ) { scaffold.confirmClear() },
-                dismissAction = CouiDialogAction(text = "取消", onClick = scaffold::dismissClear),
+                dismissAction = CouiDialogAction(
+                    text = "取消",
+                    enabled = !scaffold.clearing.value,
+                    onClick = scaffold::dismissClear,
+                ),
             )
         }
 

@@ -167,6 +167,7 @@ fun DialogActionRow(
     secondaryText: String = "取消",
     onSecondary: () -> Unit,
     primaryEnabled: Boolean = true,
+    secondaryEnabled: Boolean = true,
     destructive: Boolean = false,
 ) {
     Row(
@@ -177,6 +178,7 @@ fun DialogActionRow(
         TextButton(
             text = secondaryText,
             onClick = onSecondary,
+            enabled = secondaryEnabled,
             modifier = Modifier.weight(1f),
         )
         TextButton(

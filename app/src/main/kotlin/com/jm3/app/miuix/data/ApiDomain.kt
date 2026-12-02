@@ -5,9 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
-import com.jm3.core.CoverLocator
 import com.jm3.core.GatewayFactory
 import com.jm3.core.Jm3Gateway
+import com.jm3.core.Jm3Log
+import com.jm3.core.runCatchingSuspending
 import com.jm3.core.settings.Domains
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -84,12 +85,12 @@ class ApiDomain internal constructor(
      */
     suspend fun applyDomains(
         apiDomains: List<String>,
-        selectedDomain: String? = appliedSelectedDomain,
+        selectedDomain: String?,
         onSwitched: suspend () -> Unit,
     ) {
         domainSwitchLock.withLock {
             val requested = Domains.normalize(apiDomains)
-            val requestedSelected = CoverLocator.hostOf(selectedDomain).takeIf { it.isNotEmpty() }
+            val requestedSelected = Domains.normalizeSingle(selectedDomain)
             // 启动时默认就是空表且未切过线路：直接沿用已初始化的默认网关，不再多建一个网关。
             if (requested == appliedDomains && requestedSelected == appliedSelectedDomain) return@withLock
             val next = withContext(Dispatchers.IO) {
@@ -105,9 +106,11 @@ class ApiDomain internal constructor(
                 }
                 active
             }
-            // 旧网关在迁移完成后再于 IO 线程释放（异常/取消路径同样释放），避免未迁移完就被关闭或阻塞主线程
+            // 新网关已提交，旧网关在迁移完成后再于 IO 线程释放；会话迁移失败只留日志，不伪报切线失败。
             try {
-                onSwitched()
+                runCatchingSuspending { onSwitched() }.onFailure { error ->
+                    Jm3Log.warn("ApiDomain", "切换线路后迁移会话失败（" + error.javaClass.simpleName + "），保留新网关", error)
+                }
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
                     previous?.let { old -> runCatching { old.close() } }

@@ -375,6 +375,7 @@ internal fun SettingsScreen(
                 TextButton(
                     text = SettingsSections.linePickerClose,
                     onClick = scaffold::closeLinePicker,
+                    enabled = !scaffold.applying.value,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
@@ -402,6 +403,7 @@ internal fun SettingsScreen(
                 value = scaffold.domainsInput.value,
                 onValueChange = { scaffold.domainsInput.value = it },
                 label = SettingsSections.customDomainsPlaceholder,
+                enabled = !scaffold.applying.value,
                 minLines = 3,
                 maxLines = 6,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -409,6 +411,7 @@ internal fun SettingsScreen(
             DialogActionRow(
                 primaryText = SettingsSections.customDomainsSaveLabel(scaffold.applying.value),
                 primaryEnabled = !scaffold.applying.value,
+                secondaryEnabled = !scaffold.applying.value,
                 secondaryText = SettingsSections.customDomainsCancel,
                 onSecondary = scaffold::closeCustomDomainsEditor,
                 onPrimary = scaffold::saveCustomDomains,
@@ -429,6 +432,7 @@ internal fun SettingsScreen(
             DialogActionRow(
                 primaryText = SettingsSections.clearConfirmLabel(scaffold.clearing.value),
                 primaryEnabled = !scaffold.clearing.value,
+                secondaryEnabled = !scaffold.clearing.value,
                 destructive = true,
                 onSecondary = scaffold::dismissClear,
                 onPrimary = scaffold::confirmClear,

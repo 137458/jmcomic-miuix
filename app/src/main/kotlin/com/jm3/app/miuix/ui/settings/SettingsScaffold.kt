@@ -37,6 +37,7 @@ import com.jm3.core.settings.ThemeMode
 import com.jm3.core.settings.UiSkin
 import com.jm3.core.settings.WideScreenNavigation
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,10 +88,15 @@ internal fun buildLineCandidates(
     selectedDomain: String?,
     latency: List<DomainLatency>,
 ): List<LineNodeOption> {
-    val customSet = customDomains.toSet()
-    val latencyMap = latency.associate { it.domain to it.latencyMs }
+    val customSet = Domains.normalize(customDomains).toSet()
+    val latencyMap = buildMap {
+        for (item in latency) {
+            val host = Domains.normalizeSingle(item.domain) ?: continue
+            put(host, item.latencyMs)
+        }
+    }
     val ordered = Domains.normalize(
-        listOfNotNull(selectedDomain) + customDomains + candidates + latency.map { it.domain },
+        listOfNotNull(selectedDomain) + customDomains + candidates,
     )
     return ordered
         .map { domain ->
@@ -114,10 +120,7 @@ internal fun buildLineCandidates(
         )
 }
 
-/** 线路诊断区块的四态：加载中、读回为空、读回失败、有可渲染的延迟行。 */
-internal enum class SettingsDiagnosticsPhase { Loading, Empty, Failed, Content }
-
-/** 延迟区块的占位文案：加载中、读回为空、失败三态共用同一句，与既有界面一致。 */
+/** 延迟区块的占位文案：两套皮肤与诊断行共用。 */
 internal const val SETTINGS_LATENCY_PLACEHOLDER = "尚未完成线路测速"
 
 /** 实际线路尚未解析时的展示文案。 */
@@ -178,14 +181,9 @@ internal fun uiSkinSummary(skin: UiSkin): String = when (skin) {
 /**
  * 线路诊断区块的状态：读回结果、失败文案与测速动作的在途标记放在同一处。
  *
- * 四态只由读回结果推导，界面据此决定「逐行列出延迟」还是「一句占位」：
- * 有延迟行就是 [SettingsDiagnosticsPhase.Content]；没有时按「有失败文案 → 失败态、
- * 已读回 → 空态、尚未读回 → 加载态」依次判定。失败时旧延迟行原样保留，
- * 因此形态仍是内容态，错误行另附在下面——与既有「失败不顶掉已有结果」的语义一致。
+ * 失败时旧延迟行原样保留，错误行另附在下面，与既有「失败不顶掉已有结果」的语义一致。
  */
 internal data class SettingsDiagnostics(
-    /** 是否已有一次测速落地（成功或失败）。 */
-    val settled: Boolean = false,
     /** 测速是否在途。 */
     val probing: Boolean = false,
     /** 最近一次测速的失败文案；成功即清空。 */
@@ -196,18 +194,6 @@ internal data class SettingsDiagnostics(
     val latency: List<DomainLatency> = emptyList(),
 ) {
 
-    /** 四态选择。 */
-    val phase: SettingsDiagnosticsPhase
-        get() = when {
-            latency.isNotEmpty() -> SettingsDiagnosticsPhase.Content
-            errorMessage != null -> SettingsDiagnosticsPhase.Failed
-            settled -> SettingsDiagnosticsPhase.Empty
-            else -> SettingsDiagnosticsPhase.Loading
-        }
-
-    /** 是否逐行渲染延迟表；否则显示一句占位文案。 */
-    val showsLatencyRows: Boolean get() = phase == SettingsDiagnosticsPhase.Content
-
     /** 重试入口：测速进行中不重复发起，与页面按钮的禁用条件同源。 */
     val canRetry: Boolean get() = !probing
 
@@ -217,19 +203,18 @@ internal data class SettingsDiagnostics(
     /** 测速结束：只解锁按钮，结果由随后的读回写入。 */
     fun probingFinished(): SettingsDiagnostics = copy(probing = false)
 
-    /** 一次读回开始：清掉上次失败文案并回到加载中；旧延迟行继续显示。 */
-    fun reloading(): SettingsDiagnostics = copy(settled = false, errorMessage = null)
+    /** 一次读回开始：清掉上次失败文案；旧延迟行继续显示。 */
+    fun reloading(): SettingsDiagnostics = copy(errorMessage = null)
 
     /** 一次读回成功：写入实际线路与延迟表并清掉失败文案。 */
     fun succeeded(usedDomain: String?, latency: List<DomainLatency>): SettingsDiagnostics = copy(
-        settled = true,
         errorMessage = null,
         usedDomain = usedDomain,
         latency = latency,
     )
 
     /** 一次读回失败：保留上一次的延迟行，只落失败文案。 */
-    fun failed(message: String): SettingsDiagnostics = copy(settled = true, errorMessage = message)
+    fun failed(message: String): SettingsDiagnostics = copy(errorMessage = message)
 }
 
 /** 诊断面板的一行：标签与值分开给，字号与换行由皮肤决定。 */
@@ -379,11 +364,67 @@ private fun rememberSettingsScaffoldFields(): SettingsScaffoldFields = SettingsS
  * 都在这里；皮肤侧拿状态去渲染自己的控件，弹窗外观也留在皮肤里。
  * 回退与跳转入口只做转发，导航语义仍由组装根决定。
  */
+/**
+ * 设置页外部能力窄端口：收口路由探测、设置读写、切线、偏好写盘、清库与提示通道，
+ * 以便状态机在纯 JVM 单测中无 Android/ScreenDeps 运行时直接验证。
+ */
+internal interface SettingsScaffoldPort {
+    val paginationMode: PaginationMode
+    val appScope: CoroutineScope
+
+    suspend fun apiDomains(): List<String>
+    suspend fun setApiDomains(domains: List<String>)
+    suspend fun selectedApiDomain(): String?
+    suspend fun setSelectedApiDomain(domain: String?)
+    suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?)
+
+    suspend fun <T> callRoutes(block: () -> T): SessionOutcome<T>
+    fun usedDomain(): String?
+    fun candidateDomains(): List<String>
+    fun domainLatency(): Map<String, Int>
+
+    fun selectPaginationMode(mode: PaginationMode)
+    fun selectBottomBarSize(size: BottomBarSize)
+    fun selectBottomBarForm(form: BottomBarForm)
+    fun selectWideScreenNavigation(navigation: WideScreenNavigation)
+
+    suspend fun clearHistory()
+    suspend fun clearDownloads()
+    suspend fun showSnackbar(message: String)
+}
+
+private fun ScreenDeps.asSettingsPort(snackbarHostState: SnackbarHostState): SettingsScaffoldPort {
+    val deps = this
+    return object : SettingsScaffoldPort {
+        override val paginationMode: PaginationMode get() = deps.paginationMode
+        override val appScope: CoroutineScope get() = deps.appScope
+        override suspend fun apiDomains(): List<String> = deps.settings.apiDomains()
+        override suspend fun setApiDomains(domains: List<String>) = deps.settings.setApiDomains(domains)
+        override suspend fun selectedApiDomain(): String? = deps.settings.selectedApiDomain()
+        override suspend fun setSelectedApiDomain(domain: String?) = deps.settings.setSelectedApiDomain(domain)
+        override suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) =
+            deps.applyDomains(apiDomains, selectedDomain)
+        override suspend fun <T> callRoutes(block: () -> T): SessionOutcome<T> = deps.authCall.call(block)
+        override fun usedDomain(): String? = deps.routes.usedDomain()
+        override fun candidateDomains(): List<String> = deps.routes.candidateDomains()
+        override fun domainLatency(): Map<String, Int> = deps.routes.domainLatency()
+        override fun selectPaginationMode(mode: PaginationMode) = deps.selectPaginationMode(mode)
+        override fun selectBottomBarSize(size: BottomBarSize) = deps.selectBottomBarSize(size)
+        override fun selectBottomBarForm(form: BottomBarForm) = deps.selectBottomBarForm(form)
+        override fun selectWideScreenNavigation(navigation: WideScreenNavigation) =
+            deps.selectWideScreenNavigation(navigation)
+        override suspend fun clearHistory() = deps.history.clear()
+        override suspend fun clearDownloads() = deps.downloadManager.clearAll()
+        override suspend fun showSnackbar(message: String) {
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+}
+
 @Stable
 internal class SettingsScaffoldState internal constructor(
-    private val deps: ScreenDeps,
+    private val port: SettingsScaffoldPort,
     private val scope: CoroutineScope,
-    private val snackbarHostState: SnackbarHostState,
     val nav: AppRoutes,
     private val onBackRef: State<() -> Unit>,
     private val failureDetailRef: State<(Throwable?) -> String>,
@@ -395,6 +436,8 @@ internal class SettingsScaffoldState internal constructor(
     private val versionCode: Long,
     private val packageName: String,
 ) {
+    private var probeJob: Job? = null
+    private var probeToken: Int = 0
 
     /** 自定义域名输入框原文，每行一个域名。 */
     val domainsInput: MutableState<String> get() = fields.domainsInput
@@ -459,8 +502,8 @@ internal class SettingsScaffoldState internal constructor(
     /** 进页：同步存储配置与当前网关内存线路快照，不自动发全域名测速请求。 */
     fun enter() {
         scope.launch {
-            val savedCustom = deps.settings.apiDomains()
-            val savedSelected = deps.settings.selectedApiDomain()
+            val savedCustom = port.apiDomains()
+            val savedSelected = port.selectedApiDomain()
             fields.customDomainsText.value = Domains.encode(savedCustom)
             fields.selectedDomain.value = savedSelected
             if (!fields.customDomainsVisible.value) {
@@ -472,8 +515,8 @@ internal class SettingsScaffoldState internal constructor(
 
     /** 只读刷新当前网关内存中的生效线路与候选节点，不触网。 */
     private suspend fun refreshRouteSnapshot() {
-        val result = deps.authCall.call {
-            deps.routes.usedDomain() to deps.routes.candidateDomains()
+        val result = port.callRoutes {
+            port.usedDomain() to port.candidateDomains()
         }
         if (result is SessionOutcome.Ok) {
             fields.candidateDomains.value = result.value.second
@@ -487,8 +530,9 @@ internal class SettingsScaffoldState internal constructor(
         scope.launch { refreshRouteSnapshot() }
     }
 
-    /** 关闭网络线路选择弹窗。 */
+    /** 关闭网络线路选择弹窗（切换进行中禁止关闭）。 */
     fun closeLinePicker() {
+        if (applying.value) return
         fields.linePickerVisible.value = false
     }
 
@@ -504,112 +548,165 @@ internal class SettingsScaffoldState internal constructor(
         fields.customDomainsVisible.value = false
     }
 
-    /** 弹窗内按需测速：仅发一轮并发测速请求，不再重复调用探活与测速两轮。 */
+    private fun cancelActiveProbe() {
+        probeToken += 1
+        probeJob?.cancel()
+        probeJob = null
+        if (diagnostics.value.probing) {
+            diagnostics.value = diagnostics.value.probingFinished()
+        }
+    }
+
+    /** 弹窗内按需测速：先测速再读取最新候选池与生效域，写入前校验测速代次避免覆写新网关状态。 */
     fun probeLatency() {
         if (!diagnostics.value.canRetry || applying.value) return
+        probeJob?.cancel()
+        val token = ++probeToken
         diagnostics.value = diagnostics.value.probingStarted().reloading()
-        scope.launch {
-            val result = deps.authCall.call {
-                Triple(
-                    deps.routes.usedDomain(),
-                    deps.routes.candidateDomains(),
-                    sortDomainLatencies(deps.routes.domainLatency()),
-                )
-            }
-            diagnostics.value = diagnostics.value.probingFinished()
-            when (result) {
-                is SessionOutcome.Ok -> {
-                    fields.candidateDomains.value = result.value.second
-                    diagnostics.value = diagnostics.value.succeeded(
-                        usedDomain = result.value.first,
-                        latency = result.value.third,
+        probeJob = scope.launch {
+            try {
+                val result = port.callRoutes {
+                    val latency = sortDomainLatencies(port.domainLatency())
+                    Triple(
+                        port.usedDomain(),
+                        port.candidateDomains(),
+                        latency,
                     )
                 }
+                if (token != probeToken) return@launch
+                when (result) {
+                    is SessionOutcome.Ok -> {
+                        fields.candidateDomains.value = result.value.second
+                        diagnostics.value = diagnostics.value.succeeded(
+                            usedDomain = result.value.first,
+                            latency = result.value.third,
+                        )
+                    }
 
-                else -> {
-                    val message = planLoad(result, hasContent = false, failureMessage = "线路测速失败").message.orEmpty()
-                    diagnostics.value = diagnostics.value.failed(message)
+                    else -> {
+                        val message = planLoad(result, hasContent = false, failureMessage = "线路测速失败").message.orEmpty()
+                        diagnostics.value = diagnostics.value.failed(message)
+                    }
+                }
+            } finally {
+                if (token == probeToken) {
+                    diagnostics.value = diagnostics.value.probingFinished()
                 }
             }
         }
     }
 
-    /** 在弹窗内切换线路模式（null 为自动选择，非空为固定节点）。 */
+    /** 在弹窗内切换线路模式（null 为自动选择，非空为固定节点）。先切线生效再落盘，防止三方状态分裂。 */
     fun selectLine(domain: String?) {
         if (applying.value) return
-        val normalized = com.jm3.core.CoverLocator.hostOf(domain).takeIf { it.isNotEmpty() }
+        val normalized = Domains.normalizeSingle(domain)
         if (normalized == fields.selectedDomain.value) {
             fields.linePickerVisible.value = false
             return
         }
+        cancelActiveProbe()
         applying.value = true
         scope.launch {
-            val result = deps.appScope.async {
-                runCatchingSuspending {
-                    deps.settings.setSelectedApiDomain(normalized)
-                    val savedSelected = deps.settings.selectedApiDomain()
-                    val savedCustom = deps.settings.apiDomains()
-                    deps.applyDomains(savedCustom, savedSelected)
-                    savedSelected
-                }
-            }.await()
-            applying.value = false
+            val result = try {
+                port.appScope.async {
+                    runCatchingSuspending {
+                        val savedCustom = port.apiDomains()
+                        port.applyDomains(savedCustom, normalized)
+                        port.setSelectedApiDomain(normalized)
+                        port.selectedApiDomain()
+                    }
+                }.await()
+            } finally {
+                applying.value = false
+            }
             result.onSuccess { appliedSelected ->
                 fields.selectedDomain.value = appliedSelected
                 fields.linePickerVisible.value = false
+                diagnostics.value = diagnostics.value.copy(errorMessage = null)
                 refreshRouteSnapshot()
-                snackbarHostState.showSnackbar(
+                port.showSnackbar(
                     if (appliedSelected == null) "已切换为自动选择线路" else "已固定线路：$appliedSelected",
                 )
             }.onFailure { error ->
-                snackbarHostState.showSnackbar("切换线路失败：" + failureDetailRef.value(error))
+                fields.selectedDomain.value = runCatchingSuspending { port.selectedApiDomain() }.getOrDefault(fields.selectedDomain.value)
+                refreshRouteSnapshot()
+                port.showSnackbar("切换线路失败：" + failureDetailRef.value(error))
             }
         }
     }
 
-    /** 保存自定义域名：写盘 → 读回归一结果 → 切线重建网关，成功后回填并刷新快照。 */
+    /** 保存自定义域名：校验非法输入 → 先切线重建网关 → 写盘，删除已固定自定义节点时同步退回自动选择。 */
     fun saveCustomDomains() {
         if (applying.value) return
+        val rawLines = domainsInput.value.split("\n")
+        val hasInvalidLine = rawLines.any { it.trim().isNotEmpty() && Domains.normalizeSingle(it) == null }
+        if (hasInvalidLine) {
+            scope.launch { port.showSnackbar("存在无效域名，请检查格式后重试") }
+            return
+        }
+        cancelActiveProbe()
         applying.value = true
         scope.launch {
-            // 线路落盘与网关重建挂进程作用域：应用中途离开设置页不能留下半份配置。
-            val result = deps.appScope.async {
-                runCatchingSuspending {
-                    deps.settings.setApiDomains(domainsInput.value.split("\n"))
-                    val applied = deps.settings.apiDomains()
-                    val selected = deps.settings.selectedApiDomain()
-                    deps.applyDomains(applied, selected)
-                    applied
-                }
-            }.await()
-            applying.value = false
-            result.onSuccess { applied ->
+            val result = try {
+                port.appScope.async {
+                    runCatchingSuspending {
+                        val previousCustom = port.apiDomains()
+                        val previousSelected = port.selectedApiDomain()
+                        val applied = Domains.normalize(rawLines)
+                        val nextSelected = if (
+                            previousSelected != null &&
+                            previousSelected in previousCustom &&
+                            previousSelected !in applied
+                        ) {
+                            null
+                        } else {
+                            previousSelected
+                        }
+                        port.applyDomains(applied, nextSelected)
+                        port.setApiDomains(applied)
+                        if (nextSelected != previousSelected) {
+                            port.setSelectedApiDomain(nextSelected)
+                        }
+                        val persistedDomains = port.apiDomains()
+                        val persistedSelected = port.selectedApiDomain()
+                        persistedDomains to persistedSelected
+                    }
+                }.await()
+            } finally {
+                applying.value = false
+            }
+            result.onSuccess { (applied, appliedSelected) ->
                 fields.customDomainsText.value = Domains.encode(applied)
+                fields.selectedDomain.value = appliedSelected
                 // 归一后的结果回填输入框，让用户看到真正生效的域名，而不是带协议头的原文。
                 domainsInput.value = applied.joinToString("\n")
                 fields.customDomainsVisible.value = false
+                diagnostics.value = diagnostics.value.copy(latency = emptyList(), errorMessage = null)
                 refreshRouteSnapshot()
-                snackbarHostState.showSnackbar(
+                port.showSnackbar(
                     if (applied.isEmpty()) "已清空自定义域名，恢复官方线路" else "已保存 ${applied.size} 个自定义域名",
                 )
             }.onFailure { error ->
-                snackbarHostState.showSnackbar("保存域名失败：" + failureDetailRef.value(error))
+                fields.customDomainsText.value = Domains.encode(runCatchingSuspending { port.apiDomains() }.getOrDefault(customDomains))
+                fields.selectedDomain.value = runCatchingSuspending { port.selectedApiDomain() }.getOrDefault(fields.selectedDomain.value)
+                refreshRouteSnapshot()
+                port.showSnackbar("保存域名失败：" + failureDetailRef.value(error))
             }
         }
     }
 
     /** 分页模式提交：越界索引忽略，同值不重复落盘（判定沿用 [resolvePaginationSelection]）。 */
     fun applyPaginationIndex(index: Int) {
-        resolvePaginationSelection(deps.paginationMode, index)
+        resolvePaginationSelection(port.paginationMode, index)
             ?.takeIf { it.changed }
-            ?.let { deps.selectPaginationMode(it.mode) }
+            ?.let { port.selectPaginationMode(it.mode) }
     }
 
-    fun applyBottomBarSize(size: BottomBarSize) = deps.selectBottomBarSize(size)
+    fun applyBottomBarSize(size: BottomBarSize) = port.selectBottomBarSize(size)
 
-    fun applyBottomBarForm(form: BottomBarForm) = deps.selectBottomBarForm(form)
+    fun applyBottomBarForm(form: BottomBarForm) = port.selectBottomBarForm(form)
 
-    fun applyWideScreenNavigation(navigation: WideScreenNavigation) = deps.selectWideScreenNavigation(navigation)
+    fun applyWideScreenNavigation(navigation: WideScreenNavigation) = port.selectWideScreenNavigation(navigation)
 
     /** 请求清空：只置入待确认目标，弹窗由皮肤渲染。 */
     fun requestClear(target: SettingsClearTarget) {
@@ -629,19 +726,22 @@ internal class SettingsScaffoldState internal constructor(
         if (clearing.value) return
         clearing.value = true
         scope.launch {
-            // 清库与删文件不挂页面作用域：确认后立刻返回也不能让清理半途中断。
-            val result = deps.appScope.async {
-                runCatchingSuspending {
-                    when (target) {
-                        SettingsClearTarget.HISTORY -> deps.history.clear()
-                        SettingsClearTarget.DOWNLOADS -> deps.downloadManager.clearAll()
+            val result = try {
+                // 清库与删文件不挂页面作用域：确认后立刻返回也不能让清理半途中断。
+                port.appScope.async {
+                    runCatchingSuspending {
+                        when (target) {
+                            SettingsClearTarget.HISTORY -> port.clearHistory()
+                            SettingsClearTarget.DOWNLOADS -> port.clearDownloads()
+                        }
                     }
-                }
-            }.await()
-            clearing.value = false
-            clearTarget.value = null
+                }.await()
+            } finally {
+                clearing.value = false
+                clearTarget.value = null
+            }
             // showSnackbar 会挂起到提示消失：先收弹窗再提示，否则确认框会盖住提示条。
-            snackbarHostState.showSnackbar(
+            port.showSnackbar(
                 if (result.isSuccess) target.doneMessage else "清空失败：" + failureDetailRef.value(result.exceptionOrNull()),
             )
         }
@@ -693,7 +793,7 @@ internal class SettingsScaffoldState internal constructor(
             usedDomain = diagnostics.value.usedDomain,
             activeDomains = customDomains.joinToString("、"),
             latency = diagnostics.value.latency,
-            paginationMode = deps.paginationMode,
+            paginationMode = port.paginationMode,
             themeMode = themeMode,
             dynamicColorEffective = dynamicColorEffective,
         )
@@ -727,9 +827,8 @@ internal fun rememberSettingsScaffoldState(
     val clearTimeoutRef = rememberUpdatedState(clearConfirmTimeoutMs)
     val state = remember(deps, nav, snackbarHostState, fields, readerState) {
         SettingsScaffoldState(
-            deps = deps,
+            port = deps.asSettingsPort(snackbarHostState),
             scope = scope,
-            snackbarHostState = snackbarHostState,
             nav = nav,
             onBackRef = onBackRef,
             failureDetailRef = failureDetailRef,

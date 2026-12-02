@@ -161,7 +161,7 @@ class ScreenDeps internal constructor(
         persist("宽屏导航") { settings.setWideScreenNavigation(navigation) }
     }
 
-    suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String? = null) =
+    suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) =
         session.applyDomains(apiDomains, selectedDomain)
 
     private fun persist(label: String, write: suspend () -> Unit) {

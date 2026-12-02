@@ -56,7 +56,7 @@ class ApiDomainTest {
         val maxConcurrentCallbacks = AtomicInteger(0)
 
         val job1 = launch {
-            domain.applyDomains(listOf("a.example.com")) {
+            domain.applyDomains(listOf("a.example.com"), selectedDomain = null) {
                 val now = activeCallbacks.incrementAndGet()
                 maxConcurrentCallbacks.updateAndGet { maxOf(it, now) }
                 firstSwitchedEntered.complete(Unit)
@@ -69,7 +69,7 @@ class ApiDomainTest {
         firstSwitchedEntered.await()
 
         val job2 = launch {
-            domain.applyDomains(listOf("b.example.com")) {
+            domain.applyDomains(listOf("b.example.com"), selectedDomain = null) {
                 val now = activeCallbacks.incrementAndGet()
                 maxConcurrentCallbacks.updateAndGet { maxOf(it, now) }
                 activeCallbacks.decrementAndGet()
@@ -107,11 +107,11 @@ class ApiDomainTest {
         assertEquals(1, created.size)
 
         // 切到自定义线路：必须关闭已初始化的默认网关
-        domain.applyDomains(listOf("custom.example.com")) {}
+        domain.applyDomains(listOf("custom.example.com"), selectedDomain = null) {}
         assertEquals(listOf("default-1"), closedLabels, "切换自定义线路后必须关闭旧默认网关")
 
         // 切回默认（空表）：必须重建默认网关实例，而非复用已被关闭的陈旧默认实例
-        domain.applyDomains(emptyList()) {}
+        domain.applyDomains(emptyList(), selectedDomain = null) {}
         val restoredDefault = domain.gateway
         assertTrue(restoredDefault !== initialDefault, "切回默认线路必须重建新实例而非复用陈旧 defaultGateway")
         assertEquals(listOf("default-1", "custom.example.com-2"), closedLabels)
