@@ -45,15 +45,12 @@ class HistoryScaffoldTest {
         var scrollTops = 0
     }
 
-    private inner class Fixture(
-        handling: HistoryResponseHandling = HistoryResponseHandling.DropLateResponses,
-    ) {
+    private inner class Fixture {
         val repository = StubHistoryRepository()
         val prompts = Prompts()
         val state = HistoryScaffoldState(
             repository = repository,
             scope = CoroutineScope(Dispatchers.Unconfined),
-            responseHandling = handling,
             showMessage = { message -> prompts.messages += message },
             showUndoPrompt = {
                 prompts.undoPrompts += 1
@@ -76,6 +73,8 @@ class HistoryScaffoldTest {
         val pageAfterCalls = mutableListOf<HistoryCursor?>()
         val upserted = mutableListOf<String>()
         val deletedAlbums = mutableListOf<String>()
+        override val version get() = delegate.version
+        var upsertHook: (suspend (HistoryEntry) -> Unit)? = null
         var clearCalls = 0
         var failPage = false
         var failPageAfter = false
@@ -102,6 +101,7 @@ class HistoryScaffoldTest {
             upserted += entry.photoId
             clockValue = entry.updatedAt
             delegate.upsert(entry)
+            upsertHook?.invoke(entry)
         }
 
         override suspend fun page(page: Int, pageSize: Int): List<HistoryEntry> {
@@ -378,7 +378,7 @@ class HistoryScaffoldTest {
     }
 
     @Test
-    fun 守卫模式下清空失败保留列表并提示清除失败() {
+    fun 清空失败保留列表并提示清除失败() {
         val fixture = Fixture()
         fixture.seed(entry("p1", updatedAt = 30), entry("p2", updatedAt = 20))
         fixture.state.loadFirstPage()
@@ -392,21 +392,7 @@ class HistoryScaffoldTest {
     }
 
     @Test
-    fun 无守卫模式下清空失败同样回到空内容态() {
-        val fixture = Fixture(HistoryResponseHandling.ApplyAsRequested)
-        fixture.seed(entry("p1", updatedAt = 30), entry("p2", updatedAt = 20))
-        fixture.state.loadFirstPage()
-        fixture.repository.failClear = true
-
-        fixture.state.clearAll()
-
-        assertTrue(fixture.state.feed.items.isEmpty())
-        assertEquals(HistoryListState.Loaded, fixture.state.state)
-        assertTrue(fixture.prompts.messages.isEmpty())
-    }
-
-    @Test
-    fun 守卫模式下迟到响应不覆盖后一次装载() {
+    fun 迟到响应不覆盖后一次装载() {
         val fixture = Fixture()
         val gate = CompletableDeferred<Unit>()
         fixture.repository.gatePageCall = 1
@@ -422,18 +408,34 @@ class HistoryScaffoldTest {
     }
 
     @Test
-    fun 无守卫模式下迟到响应照常落点() {
-        val fixture = Fixture(HistoryResponseHandling.ApplyAsRequested)
-        val gate = CompletableDeferred<Unit>()
-        fixture.repository.gatePageCall = 1
-        fixture.repository.pageGate = gate
-        fixture.repository.pageAnswer = listOf(entry("old1", updatedAt = 10))
-
+    fun 多章作品撤销删除中途不会触发外部版本重刷() {
+        val fixture = Fixture()
+        fixture.seed(entry("p1", "a1", 30), entry("p2", "a1", 20))
         fixture.state.loadFirstPage()
-        fixture.repository.pageAnswer = listOf(entry("new1", updatedAt = 20))
-        fixture.state.loadFirstPage()
-        gate.complete(Unit)
+        val initialCalls = fixture.repository.pageCalls.size
+        fixture.prompts.undoAnswer = true
+        // 模拟页面监听 version 变化时立即回调 onExternalVersionChanged
+        fixture.repository.upsertHook = {
+            fixture.state.onExternalVersionChanged(fixture.repository.version.value)
+        }
 
-        assertEquals(listOf("old1"), fixture.state.feed.items.map { it.photoId })
+        fixture.state.removeAlbum("a1")
+
+        assertEquals(initialCalls, fixture.repository.pageCalls.size, "自身撤销多章期间不得触发 loadFirstPage")
+        assertEquals(listOf("p1", "p2"), fixture.state.feed.items.map { it.photoId })
+    }
+
+    @Test
+    fun 外部写入递增版本时自动重拉首屏() {
+        val fixture = Fixture()
+        fixture.seed(entry("p1", "a1", 30))
+        fixture.state.loadFirstPage()
+        val before = fixture.repository.pageCalls.size
+
+        fixture.seed(entry("p2", "a2", 40))
+        fixture.state.onExternalVersionChanged(fixture.repository.version.value)
+
+        assertEquals(before + 1, fixture.repository.pageCalls.size)
+        assertEquals(listOf("p2", "p1"), fixture.state.feed.items.map { it.photoId })
     }
 }

@@ -590,4 +590,25 @@ class DownloadQueueTest {
         queue.shutdown()
         advanceUntilIdle()
     }
+
+    @Test
+    fun `resolver 返回空白或占位相册号时保留原任务 albumId`() = runTest {
+        val fetcher = FakeFetcher()
+        val resolver = TaskResolver { _ ->
+            ResolvedChapter(albumId = "0", title = "解析标题", total = 2)
+        }
+        val queue = DownloadQueue(fetcher, FakeStore(), maxConcurrent = 1, resolver = resolver)
+        queue.start(this)
+
+        queue.enqueue(DownloadTask(photoId = "p-placeholder", albumId = "album-keep", title = "", total = 0, status = QUEUED))
+        advanceUntilIdle()
+
+        val done = queue.updates.value.getValue("p-placeholder")
+        assertEquals(DONE, done.status)
+        assertEquals("album-keep", done.albumId)
+        assertEquals("解析标题", done.title)
+
+        queue.shutdown()
+        advanceUntilIdle()
+    }
 }

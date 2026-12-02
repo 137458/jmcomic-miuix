@@ -64,6 +64,22 @@ internal sealed interface ReaderUiState {
 }
 
 /**
+ * 解析阅读器最终归属的相册编号：
+ * 依次从本地落盘记录、章节自身返回、路由透传线索、相册详情回退，全部缺失时退回章节号。
+ */
+internal fun resolveReaderAlbumId(
+    savedAlbumId: String?,
+    photoAlbumId: String?,
+    hintAlbumId: String?,
+    detailAlbumId: String? = null,
+    photoId: String,
+): String = normalizeAlbumId(savedAlbumId)
+    ?: normalizeAlbumId(photoAlbumId)
+    ?: normalizeAlbumId(hintAlbumId)
+    ?: normalizeAlbumId(detailAlbumId)
+    ?: photoId
+
+/**
  * 页列表 + 落盘记录 + 相册详情合成内容态。
  *
  * 离线页的 albumId/title 未落盘，落盘记录里有就补上（值没变时复用原实例，少一次多态复制）；
@@ -75,11 +91,13 @@ internal fun resolveReaderLoadedState(
     detail: AlbumDetail?,
     hintAlbumId: String? = null,
 ): ReaderUiState.Loaded {
-    val resolvedAlbumId = normalizeAlbumId(photo.albumId)
-        ?: normalizeAlbumId(savedRecord?.albumId)
-        ?: normalizeAlbumId(hintAlbumId)
-        ?: normalizeAlbumId(detail?.id)
-        ?: photo.photoId
+    val resolvedAlbumId = resolveReaderAlbumId(
+        savedAlbumId = savedRecord?.albumId,
+        photoAlbumId = photo.albumId,
+        hintAlbumId = hintAlbumId,
+        detailAlbumId = detail?.id,
+        photoId = photo.photoId,
+    )
     val resolvedTitle = photo.title.ifBlank {
         savedRecord?.title?.takeIf { it.isNotBlank() } ?: detail?.title.orEmpty()
     }
@@ -224,11 +242,13 @@ internal class ReaderEntryScaffoldState internal constructor(
         when (outcome) {
             is SessionOutcome.Ok -> {
                 val photo = outcome.value
-                // 离线页或搜索单本可能缺失或占位 "0"，依次从落盘记录、章节自身、路由线索与章节号回退
-                val albumId = normalizeAlbumId(saved?.record?.albumId)
-                    ?: normalizeAlbumId(photo.albumId)
-                    ?: normalizeAlbumId(hintAlbumId)
-                    ?: photo.photoId
+                // 离线页或搜索单本可能缺失或占位 "0"/"-1"，按统一优先级解析所属相册
+                val albumId = resolveReaderAlbumId(
+                    savedAlbumId = saved?.record?.albumId,
+                    photoAlbumId = photo.albumId,
+                    hintAlbumId = hintAlbumId,
+                    photoId = photo.photoId,
+                )
                 // 详情仅用于章节列表与收藏/点赞状态；失败不阻塞阅读
                 val detail = (port.album(albumId) as? SessionOutcome.Ok)?.value
                 // 期间又发起了新的加载：本次结局作废，不覆盖新状态
@@ -252,10 +272,8 @@ internal class ReaderEntryScaffoldState internal constructor(
     suspend fun recordLoadedHistory() {
         val loaded = uiState as? ReaderUiState.Loaded ?: return
         val albumId = normalizeAlbumId(loaded.photo.albumId) ?: loaded.photo.photoId
-        val coverUrl = when (val coverOutcome = port.coverUrl(albumId)) {
-            is SessionOutcome.Ok -> coverOutcome.value
-            else -> loaded.coverUrl
-        }
+        val coverUrl = (port.coverUrl(albumId) as? SessionOutcome.Ok)?.value?.takeIf { it.isNotBlank() }
+            ?: loaded.coverUrl
         runCatchingSuspending {
             port.upsertHistory(
                 HistoryEntry(

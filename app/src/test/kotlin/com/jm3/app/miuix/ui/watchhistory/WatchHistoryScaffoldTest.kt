@@ -367,4 +367,32 @@ class WatchHistoryScaffoldTest {
         assertFalse(shouldAutoLoadWatchHistory(enabled = false, loggedIn = true))
         assertFalse(shouldAutoLoadWatchHistory(enabled = false, loggedIn = false))
     }
+
+    @Test
+    fun `toWatchSlice 整页返回时判定还有下一页而不足页或空页到头`() {
+        val full = SessionOutcome.Ok(List(20) { work("w$it") }).toWatchSlice(page = 3, pageSize = 20)
+        assertTrue(full is SessionOutcome.Ok)
+        assertTrue(full.value.hasMore)
+        assertEquals(3, full.value.page)
+        assertEquals(20, full.value.items.size)
+        assertNull(full.value.total)
+        assertNull(full.value.pageCount)
+
+        val partial = (SessionOutcome.Ok(List(19) { work("w$it") }).toWatchSlice(page = 1, pageSize = 20) as SessionOutcome.Ok).value
+        assertFalse(partial.hasMore)
+
+        val empty = (SessionOutcome.Ok(emptyList<SearchResult>()).toWatchSlice(page = 2, pageSize = 20) as SessionOutcome.Ok).value
+        assertFalse(empty.hasMore)
+        assertTrue(empty.items.isEmpty())
+    }
+
+    @Test
+    fun `toWatchSlice 会话失效与普通失败原样透传`() {
+        assertEquals(SessionOutcome.Expired, SessionOutcome.Expired.toWatchSlice(page = 1, pageSize = 20))
+        val cause = IllegalStateException("网关返回 500")
+        val failed = SessionOutcome.Failed("加载失败", cause)
+        val got = failed.toWatchSlice(page = 2, pageSize = 20) as SessionOutcome.Failed
+        assertEquals("加载失败", got.message)
+        assertEquals(cause, got.cause)
+    }
 }

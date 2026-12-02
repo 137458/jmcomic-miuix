@@ -26,19 +26,30 @@ import androidx.compose.ui.unit.dp
 import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.components.BackButton
 import com.jm3.app.miuix.ui.components.CenteredEmptyState
+import com.jm3.app.miuix.ui.components.DialogActionRow
 import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.LoadMoreOnScroll
 import com.jm3.app.miuix.ui.components.LoadingScreen
-import com.jm3.app.miuix.ui.components.MinTouchTarget
 import com.jm3.app.miuix.ui.components.PagerBar
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.overlayDialogMaxWidth
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
+import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_BUSY
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_CONFIRM
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_DISMISS
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_MESSAGE
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_TITLE
+import com.jm3.app.miuix.ui.history.HISTORY_CLOUD_EMPTY_HINT
+import com.jm3.app.miuix.ui.history.HISTORY_CLOUD_EMPTY_TITLE
+import com.jm3.app.miuix.ui.history.HISTORY_CLOUD_LOGIN_MESSAGE
 import com.jm3.app.miuix.ui.history.HISTORY_DELETED_MESSAGE
+import com.jm3.app.miuix.ui.history.HISTORY_LOCAL_EMPTY_HINT
+import com.jm3.app.miuix.ui.history.HISTORY_LOCAL_EMPTY_TITLE
 import com.jm3.app.miuix.ui.history.HISTORY_SCREEN_TITLE
 import com.jm3.app.miuix.ui.history.HISTORY_TABS
 import com.jm3.app.miuix.ui.history.HISTORY_TAB_CLOUD
@@ -46,8 +57,9 @@ import com.jm3.app.miuix.ui.history.HISTORY_TAB_LOCAL
 import com.jm3.app.miuix.ui.history.HISTORY_UNDO_ACTION
 import com.jm3.app.miuix.ui.history.HistoryAlbum
 import com.jm3.app.miuix.ui.history.HistoryListState
-import com.jm3.app.miuix.ui.history.HistoryResponseHandling
+import com.jm3.app.miuix.ui.history.formatHistorySubtitle
 import com.jm3.app.miuix.ui.history.groupByAlbum
+import com.jm3.app.miuix.ui.history.historyAlbumTitle
 import com.jm3.app.miuix.ui.history.rememberHistoryScaffoldState
 import com.jm3.app.miuix.ui.list.ListLoadState
 import com.jm3.app.miuix.ui.route.AppRoutes
@@ -63,12 +75,10 @@ import com.jm3.core.paging.PagedFeed
 import com.jm3.core.settings.PaginationMode
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -88,7 +98,6 @@ internal fun HistoryScreen(
     onBack: () -> Unit,
     snackbarHostState: SnackbarHostState,
     nav: AppRoutes,
-    initialTab: Int = HISTORY_TAB_LOCAL,
 ) {
     val skin = LocalSkin.current
     val mode = deps.paginationMode
@@ -99,8 +108,8 @@ internal fun HistoryScreen(
     val user by deps.account.user.collectAsState()
     val loggedIn = user != null
 
-    var selectedTab by rememberSaveable(initialTab) {
-        mutableIntStateOf(initialTab.coerceIn(HISTORY_TAB_LOCAL, HISTORY_TAB_CLOUD))
+    var selectedTab by rememberSaveable {
+        mutableIntStateOf(HISTORY_TAB_LOCAL)
     }
     val localListState = rememberLazyListState()
     val cloudListState = rememberLazyListState()
@@ -108,7 +117,6 @@ internal fun HistoryScreen(
 
     val history = rememberHistoryScaffoldState(
         repository = deps.history,
-        responseHandling = HistoryResponseHandling.DropLateResponses,
         showMessage = { message -> snackbarHostState.showSnackbar(message) },
         showUndoPrompt = {
             snackbarHostState.showSnackbar(
@@ -159,14 +167,12 @@ internal fun HistoryScreen(
                     actions = {
                         when {
                             selectedTab == HISTORY_TAB_LOCAL && albums.isNotEmpty() -> {
-                                MinTouchTarget(onClick = { history.requestClearConfirm() }) {
-                                    TextButton(
-                                        text = "清空",
-                                        onClick = { history.requestClearConfirm() },
-                                        minWidth = 0.dp,
-                                        minHeight = 36.dp,
-                                    )
-                                }
+                                TextButton(
+                                    text = HISTORY_CLEAR_CONFIRM,
+                                    onClick = { history.requestClearConfirm() },
+                                    minWidth = 48.dp,
+                                    minHeight = 36.dp,
+                                )
                             }
                             selectedTab == HISTORY_TAB_CLOUD && loggedIn -> {
                                 IconButton(
@@ -209,6 +215,7 @@ internal fun HistoryScreen(
                     listState = localListState,
                     innerPadding = innerPadding,
                     dateFormat = dateFormat,
+                    heroEnabled = selectedTab == HISTORY_TAB_LOCAL,
                     onRetry = history::loadFirstPage,
                     onLoadMore = history::loadMore,
                     onJumpPage = history::jumpToPage,
@@ -221,6 +228,7 @@ internal fun HistoryScreen(
                     LoginExpiredScreen(
                         onOpenLogin = nav::login,
                         modifier = Modifier.padding(innerPadding),
+                        message = HISTORY_CLOUD_LOGIN_MESSAGE,
                     )
                 } else {
                     when (val current = watchSnapshot.state) {
@@ -241,8 +249,8 @@ internal fun HistoryScreen(
                             val items = watchFeed.items
                             if (items.isEmpty()) {
                                 CenteredEmptyState(
-                                    title = "暂无云端观看记录",
-                                    hint = "登录状态下阅读漫画后会自动同步到这里",
+                                    title = HISTORY_CLOUD_EMPTY_TITLE,
+                                    hint = HISTORY_CLOUD_EMPTY_HINT,
                                     modifier = Modifier.padding(innerPadding),
                                 )
                             } else {
@@ -267,6 +275,7 @@ internal fun HistoryScreen(
                                             val item = items[index]
                                             CloudWatchHistoryCard(
                                                 item = item,
+                                                heroEnabled = selectedTab == HISTORY_TAB_CLOUD,
                                                 deleting = watchHistory.deletingId == item.id,
                                                 onOpenDetail = { nav.album(item.id) },
                                                 onDelete = { watchHistory.requestDelete(item) },
@@ -307,56 +316,38 @@ internal fun HistoryScreen(
         OverlayDialog(
             show = history.showClearConfirm,
             maxWidth = overlayDialogMaxWidth(),
-            title = "清空本地观看记录",
+            title = HISTORY_CLEAR_TITLE,
+            summary = HISTORY_CLEAR_MESSAGE,
             cornerRadius = skin.shapes.dialogCorner,
-            onDismissRequest = { history.dismissClearConfirm() },
+            onDismissRequest = { if (!history.clearing) history.dismissClearConfirm() },
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Text(
-                    text = "将删除本机全部本地观看记录，不影响云端记录与已下载章节。",
-                    style = MiuixTheme.textStyles.body2,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                TextButton(
-                    text = "取消",
-                    onClick = { history.dismissClearConfirm() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = if (history.clearing) "清空中…" else "清空",
-                    onClick = history::clearAll,
-                    enabled = !history.clearing,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            DialogActionRow(
+                primaryText = if (history.clearing) HISTORY_CLEAR_BUSY else HISTORY_CLEAR_CONFIRM,
+                primaryEnabled = !history.clearing,
+                secondaryText = HISTORY_CLEAR_DISMISS,
+                secondaryEnabled = !history.clearing,
+                destructive = true,
+                onSecondary = { history.dismissClearConfirm() },
+                onPrimary = history::clearAll,
+            )
         }
 
-        val pendingWatchDelete = watchHistory.pendingDeleteItem
+        val pendingWatchDelete = rememberRetainedTarget(watchHistory.pendingDeleteItem)
         OverlayDialog(
-            show = pendingWatchDelete != null,
+            show = watchHistory.pendingDeleteItem != null,
             maxWidth = overlayDialogMaxWidth(),
             title = WATCH_DELETE_TITLE,
+            summary = pendingWatchDelete?.let(::watchDeleteMessage).orEmpty(),
             cornerRadius = skin.shapes.dialogCorner,
             onDismissRequest = watchHistory::dismissDelete,
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Text(
-                    text = pendingWatchDelete?.let(::watchDeleteMessage).orEmpty(),
-                    style = MiuixTheme.textStyles.body2,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                TextButton(
-                    text = WATCH_DELETE_DISMISS,
-                    onClick = watchHistory::dismissDelete,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = WATCH_DELETE_CONFIRM,
-                    onClick = watchHistory::confirmDelete,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            DialogActionRow(
+                primaryText = WATCH_DELETE_CONFIRM,
+                secondaryText = WATCH_DELETE_DISMISS,
+                destructive = true,
+                onSecondary = watchHistory::dismissDelete,
+                onPrimary = watchHistory::confirmDelete,
+            )
         }
     }
 }
@@ -372,6 +363,7 @@ private fun LocalHistoryTabContent(
     listState: LazyListState,
     innerPadding: PaddingValues,
     dateFormat: DateTimeFormatter,
+    heroEnabled: Boolean,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onJumpPage: (Int) -> Unit,
@@ -389,8 +381,8 @@ private fun LocalHistoryTabContent(
         HistoryListState.Loaded -> {
             if (albums.isEmpty()) {
                 CenteredEmptyState(
-                    title = "暂无本地观看记录",
-                    hint = "读过的漫画章节会记录在这里",
+                    title = HISTORY_LOCAL_EMPTY_TITLE,
+                    hint = HISTORY_LOCAL_EMPTY_HINT,
                     modifier = Modifier.padding(innerPadding),
                 )
             } else {
@@ -409,6 +401,7 @@ private fun LocalHistoryTabContent(
                         AlbumHistoryCard(
                             album = album,
                             dateFormat = dateFormat,
+                            heroEnabled = heroEnabled,
                             onResume = { onResume(album) },
                             onOpenDetail = { onOpenDetail(album.albumId) },
                             onDelete = { onDelete(album) },
@@ -440,16 +433,17 @@ private fun LocalHistoryTabContent(
 private fun AlbumHistoryCard(
     album: HistoryAlbum,
     dateFormat: DateTimeFormatter,
+    heroEnabled: Boolean,
     onResume: () -> Unit,
     onOpenDetail: () -> Unit,
     onDelete: () -> Unit,
 ) {
     WorkRowCard(
         coverUrl = album.latest.coverUrl,
-        title = album.latest.title.ifBlank { "#${album.albumId}" },
+        title = historyAlbumTitle(album),
         onClick = onOpenDetail,
-        albumId = album.albumId,
-        subtitle = "共读 ${album.chapters} 话 · ${formatEpochMillis(album.latest.updatedAt, dateFormat)}",
+        albumId = if (heroEnabled) album.albumId else null,
+        subtitle = formatHistorySubtitle(album, dateFormat),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         textEndPadding = 4.dp,
         trailing = {
@@ -469,6 +463,7 @@ private fun AlbumHistoryCard(
 @Composable
 private fun CloudWatchHistoryCard(
     item: SearchResult,
+    heroEnabled: Boolean,
     deleting: Boolean,
     onOpenDetail: () -> Unit,
     onDelete: () -> Unit,
@@ -477,7 +472,7 @@ private fun CloudWatchHistoryCard(
         coverUrl = item.coverUrl,
         title = item.title,
         onClick = onOpenDetail,
-        albumId = item.id,
+        albumId = if (heroEnabled) item.id else null,
         subtitle = item.authors.authorNames(),
         category = item.category,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),

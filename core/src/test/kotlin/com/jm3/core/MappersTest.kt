@@ -331,14 +331,15 @@ class MappersTest {
     }
 
     @Test
-    fun 章节_映射_无效或占位相册号回退章节号() {
+    fun 章节_映射_无效或占位相册号留空由上层线索接管() {
         fun photoWithAlbumId(albumId: String?): JmPhoto = JmPhoto(
             "p99", "单本", albumId, "220980", 0, null, null, emptyList(), true,
         )
-        assertEquals("p99", photoWithAlbumId(null).toPhotoPages().albumId)
-        assertEquals("p99", photoWithAlbumId("").toPhotoPages().albumId)
-        assertEquals("p99", photoWithAlbumId("   ").toPhotoPages().albumId)
-        assertEquals("p99", photoWithAlbumId("0").toPhotoPages().albumId)
+        assertEquals("", photoWithAlbumId(null).toPhotoPages().albumId)
+        assertEquals("", photoWithAlbumId("").toPhotoPages().albumId)
+        assertEquals("", photoWithAlbumId("   ").toPhotoPages().albumId)
+        assertEquals("", photoWithAlbumId("0").toPhotoPages().albumId)
+        assertEquals("", photoWithAlbumId("-1").toPhotoPages().albumId)
         assertEquals("456", photoWithAlbumId(" 456 ").toPhotoPages().albumId)
     }
 

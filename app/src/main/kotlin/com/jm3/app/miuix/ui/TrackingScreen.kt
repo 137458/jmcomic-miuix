@@ -205,15 +205,19 @@ private fun String.toReadableTime(dateFormat: DateTimeFormatter): String =
  * 等 Common.kt 提供带动作的全屏态时，两者应合并。
  */
 @Composable
-internal fun LoginExpiredScreen(onOpenLogin: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LoginExpiredScreen(
+    onOpenLogin: () -> Unit,
+    modifier: Modifier = Modifier,
+    message: String = SessionOutcome.Expired.message,
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            // 失效文案只有一份，存在结局类型上：屏幕不再各自 import 文案常量
-            text = SessionOutcome.Expired.message,
+            // 默认沿用失效文案；需区分「未登录」引导时由调用方显式传入文案
+            text = message,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )

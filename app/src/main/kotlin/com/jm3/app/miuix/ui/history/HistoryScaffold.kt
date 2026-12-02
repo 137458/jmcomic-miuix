@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jm3.app.miuix.failureCopy
 import com.jm3.app.miuix.ui.RemovedSlice
+import com.jm3.app.miuix.ui.formatEpochMillis
 import com.jm3.app.miuix.ui.removeMatching
 import com.jm3.app.miuix.ui.restoreAt
 import com.jm3.core.history.HistoryCursor
@@ -23,12 +24,13 @@ import com.jm3.core.paging.PagedFeed
 import com.jm3.core.paging.pageLooksFull
 import com.jm3.core.paging.pagerTargetPage
 import com.jm3.core.runCatchingSuspending
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
- * 阅读历史页的状态编排骨架：Miuix 列表版与 COUI 栅格版共用这一份，皮肤只留视觉结构。
+ * 阅读历史页的状态编排骨架：Miuix 列表版与 COUI 行卡版共用这一份，皮肤只留视觉结构。
  *
  * 仓库存取、在途守卫、迟到响应处置、删除撤销与清空的分支都在这里；页面把 Snackbar 通道、
  * 列表滚动复位与清空确认框的开合接进来即可。此文件不 import 任何 Miuix/COUI 控件。
@@ -51,6 +53,30 @@ internal const val HISTORY_TAB_CLOUD: Int = 1
 /** 删除成功后的提示文案与撤销动作标签：两皮肤一致，Snackbar 通道由页面提供。 */
 internal const val HISTORY_DELETED_MESSAGE: String = "已删除阅读记录"
 internal const val HISTORY_UNDO_ACTION: String = "撤销"
+
+/** 双皮肤共用的空态、登录引导与清空确认弹窗文案。 */
+internal const val HISTORY_LOCAL_EMPTY_TITLE: String = "暂无本地观看记录"
+internal const val HISTORY_LOCAL_EMPTY_HINT: String = "读过的漫画章节会记录在这里"
+internal const val HISTORY_LOCAL_EMPTY_MESSAGE: String = "暂无本地观看记录，读过的漫画章节会记录在这里"
+internal const val HISTORY_CLOUD_EMPTY_TITLE: String = "暂无云端观看记录"
+internal const val HISTORY_CLOUD_EMPTY_HINT: String = "登录状态下阅读漫画后会自动同步到这里"
+internal const val HISTORY_CLOUD_EMPTY_MESSAGE: String = "暂无云端观看记录，登录状态下阅读漫画后会自动同步到这里"
+internal const val HISTORY_CLOUD_LOGIN_MESSAGE: String = "登录后即可查看账号同步的云端观看记录"
+internal const val HISTORY_CLEAR_TITLE: String = "清空本地观看记录"
+internal const val HISTORY_CLEAR_MESSAGE: String = "将删除本机全部本地观看记录，不影响云端记录与已下载章节。"
+internal const val HISTORY_CLEAR_CONFIRM: String = "清空"
+internal const val HISTORY_CLEAR_BUSY: String = "清空中…"
+internal const val HISTORY_CLEAR_DISMISS: String = "取消"
+
+/** 聚合记录主标题：标题为空时兜底为 #作品号。 */
+internal fun historyAlbumTitle(album: HistoryAlbum): String =
+    album.latest.title.ifBlank { "#${album.albumId}" }
+
+/** 聚合行副标题：共读话数 + 最近阅读时间。 */
+internal fun formatHistorySubtitle(
+    album: HistoryAlbum,
+    dateFormat: DateTimeFormatter,
+): String = "共读 ${album.chapters} 话 · ${formatEpochMillis(album.latest.updatedAt, dateFormat)}"
 
 internal sealed interface HistoryListState {
     data object Loading : HistoryListState
@@ -83,20 +109,6 @@ internal fun List<HistoryEntry>.groupByAlbum(): List<HistoryAlbum> {
 }
 
 /**
- * 两皮肤历史页在「迟到响应」与「清空失败」上的既有差异，用一个开关如实保留，不强行统一。
- *
- * - [DropLateResponses]：每轮装载递增请求令牌，令牌变了的响应整份丢弃；落点按最新列表
- *   （续页追加到当前列表、删除按最新列表重算移除切片、撤销也按令牌门控）；
- *   清空失败保留列表并提示「清除失败」。
- * - [ApplyAsRequested]：不校验令牌，迟到的响应照常落点并追加到发起请求时的快照；
- *   清空不看结果，一律回到空内容态（也不提示）。
- */
-internal enum class HistoryResponseHandling {
-    DropLateResponses,
-    ApplyAsRequested,
-}
-
-/**
  * 历史页的可变状态与动作。
  *
  * 依赖全部由构造器注入：仓库、协程作用域、[showMessage]/[showUndoPrompt] 两个提示通道、
@@ -107,12 +119,11 @@ internal enum class HistoryResponseHandling {
 internal class HistoryScaffoldState internal constructor(
     private val repository: HistoryRepository,
     private val scope: CoroutineScope,
-    private val responseHandling: HistoryResponseHandling,
     /** 单条提示通道（Snackbar）；挂起直到提示消失，与原地串行的事件顺序一致。 */
     private val showMessage: suspend (String) -> Unit,
     /** 删除成功后的「已删除阅读记录 / 撤销」通道：返回 true 表示用户点了撤销。 */
     private val showUndoPrompt: suspend () -> Boolean,
-    /** 跳页成功后的滚动复位：列表版滚 LazyListState，栅格版滚 LazyGridState。 */
+    /** 跳页成功后的滚动复位。 */
     private val scrollToTop: suspend () -> Unit,
     private val clearConfirm: MutableState<Boolean> = mutableStateOf(false),
 ) {
@@ -133,18 +144,15 @@ internal class HistoryScaffoldState internal constructor(
     /** 清空确认框是否打开。 */
     val showClearConfirm: Boolean get() = clearConfirm.value
 
-    /** 请求令牌：只用来把迟到响应挡在门外（[HistoryResponseHandling.DropLateResponses]）。 */
+    /** 请求令牌：每轮装载递增，迟到响应整份丢弃。 */
     private var requestToken = 0
-
-    private val guardsStaleResponses: Boolean
-        get() = responseHandling == HistoryResponseHandling.DropLateResponses
 
     private fun nextToken(): Int {
         requestToken += 1
         return requestToken
     }
 
-    private fun isStale(token: Int): Boolean = guardsStaleResponses && token != requestToken
+    private fun isStale(token: Int): Boolean = token != requestToken
 
     fun requestClearConfirm() {
         clearConfirm.value = true
@@ -158,7 +166,7 @@ internal class HistoryScaffoldState internal constructor(
         state = HistoryListState.Loading
         val token = nextToken()
         // 令牌变了以后在途翻页的 finally 不会再复位它，这里直接清掉，避免翻页条一直禁用
-        if (guardsStaleResponses) pageBusy = false
+        pageBusy = false
         scope.launch {
             val outcome = runCatchingSuspending { repository.page(1, HISTORY_PAGE_SIZE) }
             if (isStale(token)) return@launch
@@ -219,8 +227,7 @@ internal class HistoryScaffoldState internal constructor(
         scope.launch {
             val outcome = runCatchingSuspending { repository.pageAfter(cursor, HISTORY_PAGE_SIZE) }
             if (isStale(token)) return@launch
-            // 守卫模式落到最新列表；无守卫模式落到发起时的快照，与各自的既有行为一致
-            val base = if (guardsStaleResponses) feed else requested
+            val base = feed
             outcome
                 .onSuccess { next ->
                     feed = base.append(
@@ -242,51 +249,37 @@ internal class HistoryScaffoldState internal constructor(
         val token = requestToken
         scope.launch {
             val deleteOutcome = runCatchingSuspending {
-                repository.deleteAlbum(albumId)
-                lastSelfVersion = repository.version.value
+                runSelfWrite { repository.deleteAlbum(albumId) }
             }
             if (deleteOutcome.isFailure) {
                 showMessage(HISTORY_DELETE_FAILED)
                 return@launch
             }
             if (isStale(token)) return@launch
-            val removed: List<HistoryEntry>
-            val insertIndex: Int
-            if (guardsStaleResponses) {
-                val applied = removeAlbumFromFeed(feed, albumId)
-                removed = applied.slice.removed.ifEmpty { initialSlice.removed }
-                insertIndex = if (applied.slice.removed.isNotEmpty()) {
-                    applied.slice.insertIndex
-                } else {
-                    initialSlice.insertIndex
-                }
-                feed = applied.feed
+            val applied = removeAlbumFromFeed(feed, albumId)
+            val removed = applied.slice.removed.ifEmpty { initialSlice.removed }
+            val insertIndex = if (applied.slice.removed.isNotEmpty()) {
+                applied.slice.insertIndex
             } else {
-                removed = initialSlice.removed
-                insertIndex = initialSlice.insertIndex
-                feed = feed.copy(items = initialSlice.remaining)
+                initialSlice.insertIndex
             }
+            feed = applied.feed
             if (!showUndoPrompt()) return@launch
             if (isStale(token)) return@launch
             val restoreOutcome = runCatchingSuspending {
-                removed.forEach { repository.upsert(it) }
-                lastSelfVersion = repository.version.value
+                runSelfWrite { removed.forEach { repository.upsert(it) } }
             }
             if (restoreOutcome.isFailure) {
                 showMessage(HISTORY_UNDO_FAILED)
                 return@launch
             }
-            val restored = if (guardsStaleResponses) {
-                restoreAlbumToFeed(
-                    latestFeed = feed,
-                    removed = removed,
-                    insertIndex = insertIndex,
-                    requestTokenAtDelete = token,
-                    currentRequestToken = requestToken,
-                )
-            } else {
-                feed.copy(items = feed.items.restoreAt(removed, insertIndex) { it.photoId })
-            }
+            val restored = restoreAlbumToFeed(
+                latestFeed = feed,
+                removed = removed,
+                insertIndex = insertIndex,
+                requestTokenAtDelete = token,
+                currentRequestToken = requestToken,
+            )
             if (restored != null) {
                 feed = restored
             }
@@ -296,24 +289,17 @@ internal class HistoryScaffoldState internal constructor(
     fun clearAll() {
         if (clearing) return
         clearing = true
-        val guarded = guardsStaleResponses
-        val token = if (guarded) nextToken() else requestToken
-        if (guarded) pageBusy = false
+        val token = nextToken()
+        pageBusy = false
         scope.launch {
             val outcome = try {
                 runCatchingSuspending {
-                    repository.clear()
-                    lastSelfVersion = repository.version.value
+                    runSelfWrite { repository.clear() }
                 }
             } finally {
                 clearing = false
             }
             dismissClearConfirm()
-            if (!guarded) {
-                feed = PagedFeed()
-                state = HistoryListState.Loaded
-                return@launch
-            }
             val resolution = resolveClearAllOutcome(
                 currentFeed = feed,
                 currentState = state,
@@ -328,12 +314,28 @@ internal class HistoryScaffoldState internal constructor(
             }
         }
     }
+
+    /** 本页面自身写操作深度：防止多章撤销循环中途发出版本变化信号误触发外部重载。 */
+    private var selfWriteDepth = 0
+
     /** 本页面自身写操作落库后的最新版本号，用来区分外部新写入与本页删除/清空。 */
     internal var lastSelfVersion: Long = repository.version.value
         private set
 
+    private suspend inline fun <T> runSelfWrite(block: suspend () -> T): T {
+        selfWriteDepth += 1
+        return try {
+            block()
+        } finally {
+            lastSelfVersion = repository.version.value
+            selfWriteDepth -= 1
+        }
+    }
+
     internal fun onExternalVersionChanged(version: Long) {
+        if (selfWriteDepth > 0) return
         if (version > lastSelfVersion) {
+            lastSelfVersion = version
             loadFirstPage()
         }
     }
@@ -343,7 +345,6 @@ internal class HistoryScaffoldState internal constructor(
 @Composable
 internal fun rememberHistoryScaffoldState(
     repository: HistoryRepository,
-    responseHandling: HistoryResponseHandling,
     showMessage: suspend (String) -> Unit,
     showUndoPrompt: suspend () -> Boolean,
     scrollToTop: suspend () -> Unit,
@@ -354,11 +355,10 @@ internal fun rememberHistoryScaffoldState(
     val message = rememberUpdatedState(showMessage)
     val undoPrompt = rememberUpdatedState(showUndoPrompt)
     val scrollTop = rememberUpdatedState(scrollToTop)
-    val state = remember(repository, responseHandling, scope, clearConfirm) {
+    val state = remember(repository, scope, clearConfirm) {
         HistoryScaffoldState(
             repository = repository,
             scope = scope,
-            responseHandling = responseHandling,
             showMessage = { text -> message.value(text) },
             showUndoPrompt = { undoPrompt.value() },
             scrollToTop = { scrollTop.value() },

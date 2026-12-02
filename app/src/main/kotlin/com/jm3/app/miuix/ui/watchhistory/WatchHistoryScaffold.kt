@@ -20,6 +20,7 @@ import com.jm3.core.paging.pagerTargetPage
 import com.jm3.core.session.SessionOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
@@ -28,11 +29,11 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
  *
  * 抽出来的是行为：loader 的构造与首屏加载、一页返回折算成 PageSlice 的口径、
  * 删除条目的在途守卫与三种结局、删除二次确认的挂起/取消/确认。
- * 皮肤侧只留自己的列表/栅格控件、行卡样式、顶栏、空/错/加载态与弹窗外观；
+ * 皮肤侧只留自己的列表控件、行卡样式、顶栏、空/错/加载态与弹窗外观；
  * 本文件不引用任何 Miuix/COUI 控件。
  *
  * 两皮肤在这一页没有任何行为差异：文案、事件顺序、失效时的登录入口都逐字相同，
- * 差异全在视觉（HyperOS 列表 + OverlayDialog / ColorOS 栅格 + Dialog）。
+ * 差异全在视觉（HyperOS OverlayDialog / ColorOS Dialog）。
  */
 
 /** 服务端观看记录单页条数；接口不返回总数，用返回条数推断是否还有下一页。 */
@@ -254,10 +255,21 @@ internal fun rememberWatchHistoryScaffoldState(
         )
     }
     var loaded by remember(state) { mutableStateOf(false) }
-    LaunchedEffect(state, enabled, user?.uid) {
-        if (!loaded && shouldAutoLoadWatchHistory(enabled = enabled, loggedIn = user != null)) {
+    var dirtyAfterLoaded by remember(state) { mutableStateOf(false) }
+    LaunchedEffect(state, deps.history) {
+        deps.history.version.drop(1).collect {
+            if (loaded) dirtyAfterLoaded = true
+        }
+    }
+    LaunchedEffect(state, enabled, user?.uid, dirtyAfterLoaded) {
+        if (!shouldAutoLoadWatchHistory(enabled = enabled, loggedIn = user != null)) return@LaunchedEffect
+        if (!loaded) {
             loaded = true
+            dirtyAfterLoaded = false
             state.loadFirstPage()
+        } else if (dirtyAfterLoaded) {
+            dirtyAfterLoaded = false
+            state.refresh()
         }
     }
     return state

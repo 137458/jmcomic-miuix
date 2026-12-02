@@ -38,8 +38,6 @@ internal class AppRoutes(
 
     fun profile() = push(Route.Profile)
 
-    fun watchHistory() = push(Route.WatchHistory)
-
     fun forum() = push(Route.Forum)
 
     /** 作品详情：列表卡片点进去时不带标题与封面，交给详情页自己拉。 */

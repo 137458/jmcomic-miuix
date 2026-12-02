@@ -40,7 +40,6 @@ class AppRoutesTest {
             tracking()
             tasks()
             profile()
-            watchHistory()
             forum()
             novelList()
             library()
@@ -59,7 +58,6 @@ class AppRoutesTest {
                 Route.Tracking,
                 Route.Tasks,
                 Route.Profile,
-                Route.WatchHistory,
                 Route.Forum,
                 Route.Novel,
                 Route.Library,
@@ -137,7 +135,7 @@ class AppRoutesTest {
     }
 
     @Test
-    fun 语义动作共二十四个改动须同步文档与屏幕() {
+    fun 语义动作共二十三个改动须同步文档与屏幕() {
         val actions = AppRoutes::class.java.declaredMethods
             .filter { it.returnType == Void.TYPE }
             .map { it.name }
@@ -167,7 +165,6 @@ class AppRoutesTest {
                 "tasks",
                 "tracking",
                 "update",
-                "watchHistory",
                 "week",
             ),
             actions,

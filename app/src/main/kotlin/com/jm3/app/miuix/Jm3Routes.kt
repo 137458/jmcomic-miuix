@@ -47,10 +47,6 @@ sealed interface Route : NavKey {
     @Serializable
     data object Profile : Route
 
-    /** 服务端观看记录。 */
-    @Serializable
-    data object WatchHistory : Route
-
     /** 社区论坛（全部/漫画评论/闲聊三档）。 */
     @Serializable
     data object Forum : Route

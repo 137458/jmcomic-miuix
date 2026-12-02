@@ -46,7 +46,6 @@ internal enum class MineEntry(val requiresLogin: Boolean) {
     Notifications(requiresLogin = true),
     Tracking(requiresLogin = true),
     Tasks(requiresLogin = true),
-    WatchHistory(requiresLogin = true),
     Profile(requiresLogin = true),
 }
 

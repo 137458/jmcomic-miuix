@@ -159,4 +159,29 @@ class HistoryRepositoryTest {
         assertTrue(r.page(1, -5).isEmpty())
         assertTrue(r.page(Int.MAX_VALUE, 20).isEmpty())
     }
+
+    @Test
+    fun 版本号在增删清时正确递增且无命中不空增() = runTest {
+        val r = repo()
+        assertEquals(0L, r.version.value)
+
+        now = 1L; r.upsert(entry("p1", albumId = "a1"))
+        assertEquals(1L, r.version.value)
+
+        r.delete("missing")
+        assertEquals(1L, r.version.value)
+        r.delete("p1")
+        assertEquals(2L, r.version.value)
+
+        now = 2L; r.upsert(entry("p2", albumId = "a2"))
+        assertEquals(3L, r.version.value)
+        r.deleteAlbum("a2")
+        assertEquals(4L, r.version.value)
+
+        r.clear()
+        assertEquals(4L, r.version.value)
+        now = 3L; r.upsert(entry("p3", albumId = "a3"))
+        r.clear()
+        assertEquals(6L, r.version.value)
+    }
 }

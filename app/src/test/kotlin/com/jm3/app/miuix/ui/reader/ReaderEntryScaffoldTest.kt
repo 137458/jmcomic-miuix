@@ -397,6 +397,7 @@ class ReaderEntryScaffoldTest {
     fun `封面取不到时历史照写但封面为空`() = runTest {
         val scope = entryScope()
         val port = FakeReaderEntryPort()
+        port.albumOutcome = SessionOutcome.Failed("详情失败")
         port.coverOutcome = SessionOutcome.Ok(null)
         val subject = state(scope, port)
         scope.launch { subject.start() }
@@ -451,6 +452,44 @@ class ReaderEntryScaffoldTest {
         assertEquals("album-from-search", loaded.photo.albumId)
         assertEquals(listOf("album-from-search"), port.albumCalls)
         assertEquals(listOf("album-from-search"), port.history.map { it.albumId })
+    }
+
+    @Test
+    fun `非DONE台账存在albumId且在线返回占位0时优先使用台账albumId`() = runTest {
+        val scope = entryScope()
+        val port = FakeReaderEntryPort().apply {
+            saved = DownloadLedgerEntry(
+                record = record(status = DownloadStatus.PAUSED, albumId = "album-from-ledger"),
+                pagesJson = null,
+            )
+            photoOutcome = SessionOutcome.Ok(photo(photoId = PHOTO_ID, albumId = "0"))
+            albumOutcome = SessionOutcome.Ok(detail(albumId = "album-from-ledger"))
+        }
+        val subject = state(scope, port, hintAlbumId = "album-hint")
+
+        scope.launch { subject.start() }
+        advanceUntilIdle()
+
+        val loaded = subject.uiState as ReaderUiState.Loaded
+        assertEquals("album-from-ledger", loaded.photo.albumId)
+        assertEquals(listOf("album-from-ledger"), port.albumCalls)
+    }
+
+    @Test
+    fun `封面接口返回空时保留详情已拿到的封面`() = runTest {
+        val scope = entryScope()
+        val port = FakeReaderEntryPort().apply {
+            coverOutcome = SessionOutcome.Ok(null)
+            albumOutcome = SessionOutcome.Ok(detail())
+        }
+        val subject = state(scope, port)
+        scope.launch { subject.start() }
+        advanceUntilIdle()
+
+        subject.recordLoadedHistory()
+
+        assertEquals(1, port.history.size)
+        assertEquals(COVER_URL, port.history.first().coverUrl)
     }
 
     @Test

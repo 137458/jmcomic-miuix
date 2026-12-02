@@ -151,7 +151,6 @@ internal fun Jm3NavHost(
                         onBack = back,
                         snackbarHostState = snackbarHostState,
                         nav = nav,
-                        initialTab = 0,
                     )
                 },
                 colorOs = {
@@ -160,7 +159,6 @@ internal fun Jm3NavHost(
                         onBack = back,
                         snackbarHostState = snackbarHostState,
                         nav = nav,
-                        initialTab = 0,
                     )
                 },
             )
@@ -360,32 +358,6 @@ internal fun Jm3NavHost(
                 },
             )
         }
-        entry<Route.WatchHistory>(
-            transition = subPageTransition,
-            swipeDismiss = NavSwipeDirection.LeftToRight,
-        ) {
-            SkinRoute(
-                uiSkin = uiSkin,
-                hyperOs = {
-                    HistoryScreen(
-                        deps = deps,
-                        onBack = back,
-                        snackbarHostState = snackbarHostState,
-                        nav = nav,
-                        initialTab = 1,
-                    )
-                },
-                colorOs = {
-                    CouiHistoryScreen(
-                        deps = deps,
-                        onBack = back,
-                        snackbarHostState = snackbarHostState,
-                        nav = nav,
-                        initialTab = 1,
-                    )
-                },
-            )
-        }
         entry<Route.Forum>(
             transition = subPageTransition,
             swipeDismiss = NavSwipeDirection.LeftToRight,
@@ -424,6 +396,7 @@ internal fun Jm3NavHost(
                         onBack = onBack,
                         snackbarHostState = snackbarHostState,
                         gateway = deps.gateway,
+                        routes = deps.routes,
                         authCall = deps.authCall,
                         history = deps.history,
                         downloadManager = deps.downloadManager,
@@ -441,6 +414,7 @@ internal fun Jm3NavHost(
                         onBack = onBack,
                         snackbarHostState = snackbarHostState,
                         gateway = deps.gateway,
+                        routes = deps.routes,
                         authCall = deps.authCall,
                         history = deps.history,
                         downloadManager = deps.downloadManager,

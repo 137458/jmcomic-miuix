@@ -1,5 +1,6 @@
 package com.jm3.core.download
 
+import com.jm3.core.normalizeAlbumId
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -173,7 +174,7 @@ class DownloadQueue(
             }
             current = updateIfCurrent(current.photoId, runId) { live ->
                 live.copy(
-                    albumId = resolved.albumId.ifBlank { live.albumId },
+                    albumId = normalizeAlbumId(resolved.albumId) ?: live.albumId,
                     title = resolved.title.ifBlank { live.title },
                     total = resolved.total,
                 )

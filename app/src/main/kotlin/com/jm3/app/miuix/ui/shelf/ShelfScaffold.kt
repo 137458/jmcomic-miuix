@@ -14,6 +14,7 @@ import com.jm3.app.miuix.ui.orDegrade
 import com.jm3.core.download.DownloadAction
 import com.jm3.core.download.DownloadRecord
 import com.jm3.core.download.DownloadRow
+import com.jm3.core.normalizeAlbumId
 import com.jm3.core.session.SessionOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -40,9 +41,9 @@ internal const val SHELF_DELETE_TITLE = "删除下载"
 internal const val SHELF_DELETE_CONFIRM = "删除"
 internal const val SHELF_DELETE_DISMISS = "取消"
 
-/** 车号：空串与 "-1" 都视为没有车号，此时只显示进度。 */
+/** 车号：空串、"0" 与 "-1" 都视为没有车号，此时只显示进度。 */
 internal fun shelfAlbumId(record: DownloadRecord): String? =
-    record.albumId.trim().takeIf { it.isNotEmpty() && it != "-1" }
+    normalizeAlbumId(record.albumId)
 
 /** 书架行副标题：有车号先给「#车号 · 」，后面跟状态文案与页码进度。 */
 internal fun shelfSummary(record: DownloadRecord, row: DownloadRow, label: String): String {

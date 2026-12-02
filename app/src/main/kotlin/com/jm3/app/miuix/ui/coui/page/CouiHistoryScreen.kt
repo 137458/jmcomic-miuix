@@ -44,7 +44,6 @@ import com.jm3.app.miuix.ui.components.LoadMoreOnScroll
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiFeedLoginGroup
 import com.jm3.app.miuix.ui.coui.component.CouiFeedRefreshAction
-import com.jm3.app.miuix.ui.coui.component.CouiHeaderCapsuleAction
 import com.jm3.app.miuix.ui.coui.component.CouiLoadMoreFooter
 import com.jm3.app.miuix.ui.coui.component.CouiLoadingGroup
 import com.jm3.app.miuix.ui.coui.component.CouiMinTouchTarget
@@ -63,8 +62,15 @@ import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
 import com.jm3.app.miuix.ui.feedRowItems
-import com.jm3.app.miuix.ui.formatEpochMillis
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_BUSY
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_CONFIRM
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_DISMISS
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_MESSAGE
+import com.jm3.app.miuix.ui.history.HISTORY_CLEAR_TITLE
+import com.jm3.app.miuix.ui.history.HISTORY_CLOUD_EMPTY_MESSAGE
+import com.jm3.app.miuix.ui.history.HISTORY_CLOUD_LOGIN_MESSAGE
 import com.jm3.app.miuix.ui.history.HISTORY_DELETED_MESSAGE
+import com.jm3.app.miuix.ui.history.HISTORY_LOCAL_EMPTY_MESSAGE
 import com.jm3.app.miuix.ui.history.HISTORY_SCREEN_TITLE
 import com.jm3.app.miuix.ui.history.HISTORY_TABS
 import com.jm3.app.miuix.ui.history.HISTORY_TAB_CLOUD
@@ -72,8 +78,9 @@ import com.jm3.app.miuix.ui.history.HISTORY_TAB_LOCAL
 import com.jm3.app.miuix.ui.history.HISTORY_UNDO_ACTION
 import com.jm3.app.miuix.ui.history.HistoryAlbum
 import com.jm3.app.miuix.ui.history.HistoryListState
-import com.jm3.app.miuix.ui.history.HistoryResponseHandling
+import com.jm3.app.miuix.ui.history.formatHistorySubtitle
 import com.jm3.app.miuix.ui.history.groupByAlbum
+import com.jm3.app.miuix.ui.history.historyAlbumTitle
 import com.jm3.app.miuix.ui.history.rememberHistoryScaffoldState
 import com.jm3.app.miuix.ui.list.ListLoadState
 import com.jm3.app.miuix.ui.list.SessionListSnapshot
@@ -95,6 +102,9 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Play
 
 /**
  * 统一的「观看记录」页（ColorOS 皮肤）：
@@ -108,7 +118,6 @@ internal fun CouiHistoryScreen(
     onBack: () -> Unit,
     snackbarHostState: SnackbarHostState,
     nav: AppRoutes,
-    initialTab: Int = HISTORY_TAB_LOCAL,
 ) {
     CouiTheme {
         val scope = rememberCoroutineScope()
@@ -118,15 +127,14 @@ internal fun CouiHistoryScreen(
         val user by deps.account.user.collectAsState()
         val loggedIn = user != null
 
-        var selectedTab by rememberSaveable(initialTab) {
-            mutableIntStateOf(initialTab.coerceIn(HISTORY_TAB_LOCAL, HISTORY_TAB_CLOUD))
+        var selectedTab by rememberSaveable {
+            mutableIntStateOf(HISTORY_TAB_LOCAL)
         }
         val localListState = rememberLazyListState()
         val cloudListState = rememberLazyListState()
 
         val history = rememberHistoryScaffoldState(
             repository = deps.history,
-            responseHandling = HistoryResponseHandling.DropLateResponses,
             showMessage = { message -> snackbarHostState.showSnackbar(message) },
             showUndoPrompt = {
                 snackbarHostState.showSnackbar(
@@ -183,8 +191,8 @@ internal fun CouiHistoryScreen(
                     selectedTab == HISTORY_TAB_LOCAL && albums.isNotEmpty() -> {
                         {
                             CouiTopBarAction(
-                                icon = CouiIcons.Close,
-                                contentDescription = "清空本地观看记录",
+                                icon = MiuixIcons.Delete,
+                                contentDescription = HISTORY_CLEAR_TITLE,
                                 onClick = { history.requestClearConfirm() },
                             )
                         }
@@ -214,6 +222,7 @@ internal fun CouiHistoryScreen(
                             listState = localListState,
                             innerPadding = innerPadding,
                             dateFormat = dateFormat,
+                            heroEnabled = selectedTab == HISTORY_TAB_LOCAL,
                             onRetry = history::loadFirstPage,
                             onLoadMore = history::loadMore,
                             onJumpPage = history::jumpToPage,
@@ -230,6 +239,7 @@ internal fun CouiHistoryScreen(
                             feedColumns = feedColumns,
                             listState = cloudListState,
                             innerPadding = innerPadding,
+                            heroEnabled = selectedTab == HISTORY_TAB_CLOUD,
                             onOpenLogin = nav::login,
                             onRetry = watchHistory::loadFirstPage,
                             onLoadMore = watchHistory::loadMore,
@@ -256,20 +266,21 @@ internal fun CouiHistoryScreen(
         }
 
         Dialog(
-            onDismissRequest = { history.dismissClearConfirm() },
+            onDismissRequest = { if (!history.clearing) history.dismissClearConfirm() },
             visible = history.showClearConfirm,
             material = couiDialogMaterial(),
-            title = "清空本地观看记录",
-            message = "将删除本机全部本地观看记录，不影响云端记录与已下载章节。",
+            title = HISTORY_CLEAR_TITLE,
+            message = HISTORY_CLEAR_MESSAGE,
             placement = CouiDialogPlacement.Center,
             actionRows = listOf(
                 listOf(
                     CouiDialogAction(
-                        text = "取消",
+                        text = HISTORY_CLEAR_DISMISS,
+                        enabled = !history.clearing,
                         onClick = { history.dismissClearConfirm() },
                     ),
                     couiDestructiveConfirmAction(
-                        text = if (history.clearing) "清空中…" else "清空",
+                        text = if (history.clearing) HISTORY_CLEAR_BUSY else HISTORY_CLEAR_CONFIRM,
                         enabled = !history.clearing,
                         onClick = history::clearAll,
                     ),
@@ -313,6 +324,7 @@ private fun CouiLocalHistoryTab(
     listState: LazyListState,
     innerPadding: PaddingValues,
     dateFormat: DateTimeFormatter,
+    heroEnabled: Boolean,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onJumpPage: (Int) -> Unit,
@@ -348,7 +360,7 @@ private fun CouiLocalHistoryTab(
             HistoryListState.Loaded -> if (albums.isEmpty()) {
                 item(key = "coui-local-history-empty") {
                     CouiEmptyGroup(
-                        text = "暂无本地观看记录，读过的漫画章节会记录在这里",
+                        text = HISTORY_LOCAL_EMPTY_MESSAGE,
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     )
                 }
@@ -373,7 +385,8 @@ private fun CouiLocalHistoryTab(
                     ) {
                         CouiLocalHistoryRowCard(
                             album = album,
-                            subtitle = couiHistorySubtitle(album, dateFormat),
+                            subtitle = formatHistorySubtitle(album, dateFormat),
+                            heroEnabled = heroEnabled,
                             onOpenDetail = { onOpenDetail(album.albumId) },
                             onResume = { onResume(album) },
                             onDelete = { onDelete(album) },
@@ -410,6 +423,7 @@ private fun CouiCloudWatchHistoryTab(
     feedColumns: Int,
     listState: LazyListState,
     innerPadding: PaddingValues,
+    heroEnabled: Boolean,
     onOpenLogin: () -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -430,7 +444,7 @@ private fun CouiCloudWatchHistoryTab(
         if (!loggedIn) {
             item(key = "coui-cloud-history-login") {
                 CouiFeedLoginGroup(
-                    message = "登录后即可查看账号同步的云端观看记录",
+                    message = HISTORY_CLOUD_LOGIN_MESSAGE,
                     onOpenLogin = onOpenLogin,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
@@ -458,7 +472,7 @@ private fun CouiCloudWatchHistoryTab(
                 if (items.isEmpty()) {
                     item(key = "coui-cloud-history-empty") {
                         CouiEmptyGroup(
-                            text = "暂无云端观看记录，登录状态下阅读漫画后会自动同步到这里",
+                            text = HISTORY_CLOUD_EMPTY_MESSAGE,
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         )
                     }
@@ -485,14 +499,16 @@ private fun CouiCloudWatchHistoryTab(
                                 coverUrl = item.coverUrl,
                                 title = item.title,
                                 onClick = { onOpenDetail(item.id) },
-                                albumId = item.id,
+                                albumId = if (heroEnabled) item.id else null,
                                 subtitle = item.authors.authorNames(),
                                 category = item.category,
                                 textEndPadding = 8.dp,
                                 trailing = {
-                                    CouiHistoryDeleteIconButton(
+                                    CouiHistoryIconButton(
+                                        icon = CouiIcons.Close,
                                         contentDescription = "删除观看记录",
                                         enabled = deletingId != item.id,
+                                        modifier = Modifier.padding(end = 10.dp),
                                         onClick = { onDelete(item) },
                                     )
                                 },
@@ -522,57 +538,60 @@ private fun CouiCloudWatchHistoryTab(
 }
 
 /**
- * 本地记录行卡：整卡点击进作品详情，内容底部保留紧凑的「继续阅读」胶囊入口，
- * 行尾独立删除图标避免误触，横向空间充裕不挤压文字。
+ * 本地记录行卡：整卡点击进作品详情，尾部双紧凑圆形按钮分别承接续读与删除，
+ * 不再在内容槽位堆叠胶囊按钮撑高 96dp 封面行。
  */
 @Composable
 private fun CouiLocalHistoryRowCard(
     album: HistoryAlbum,
     subtitle: String,
+    heroEnabled: Boolean,
     onOpenDetail: () -> Unit,
     onResume: () -> Unit,
     onDelete: () -> Unit,
 ) {
     CouiWorkRowCard(
         coverUrl = album.latest.coverUrl,
-        title = album.latest.title.ifBlank { "#${album.albumId}" },
+        title = historyAlbumTitle(album),
         onClick = onOpenDetail,
-        albumId = album.albumId,
+        albumId = if (heroEnabled) album.albumId else null,
         subtitle = subtitle,
-        textEndPadding = 8.dp,
+        textEndPadding = 4.dp,
         trailing = {
-            CouiHistoryDeleteIconButton(
-                contentDescription = "删除该作品记录",
-                enabled = true,
-                onClick = onDelete,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(end = 10.dp),
+            ) {
+                CouiHistoryIconButton(
+                    icon = MiuixIcons.Play,
+                    contentDescription = "继续阅读",
+                    enabled = true,
+                    onClick = onResume,
+                )
+                CouiHistoryIconButton(
+                    icon = CouiIcons.Close,
+                    contentDescription = "删除该作品记录",
+                    enabled = true,
+                    onClick = onDelete,
+                )
+            }
         },
-    ) {
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CouiHeaderCapsuleAction(
-                text = "继续阅读",
-                tinted = true,
-                onClick = onResume,
-            )
-        }
-    }
+    )
 }
 
-/** 行尾紧凑删除图标按钮：独立消费点击，不触发整卡跳转。 */
+/** 行尾紧凑圆形图标按钮：独立消费点击，不触发整卡跳转。 */
 @Composable
-private fun CouiHistoryDeleteIconButton(
+private fun CouiHistoryIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val scheme = CouiKitTheme.colorScheme
     Box(
-        modifier = Modifier
-            .padding(end = 10.dp)
+        modifier = modifier
             .couiPressable(
                 shape = CircleShape,
                 backgroundColor = scheme.container,
@@ -584,16 +603,10 @@ private fun CouiHistoryDeleteIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = CouiIcons.Close,
+            imageVector = icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(14.dp),
             tint = scheme.onSurfaceVariant,
         )
     }
 }
-
-/** 聚合行副标题：共读话数 + 最近阅读时间。 */
-private fun couiHistorySubtitle(
-    album: HistoryAlbum,
-    dateFormat: DateTimeFormatter,
-): String = "共读 " + album.chapters + " 话 · " + formatEpochMillis(album.latest.updatedAt, dateFormat)
