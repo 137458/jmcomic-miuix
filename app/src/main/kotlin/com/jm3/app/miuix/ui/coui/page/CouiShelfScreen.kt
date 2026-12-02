@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,11 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -33,7 +31,6 @@ import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.jm3.app.miuix.ScreenDeps
-import com.jm3.app.miuix.data.download.contentDescriptionRes
 import com.jm3.app.miuix.data.download.textRes
 import com.jm3.app.miuix.ui.LocalWideLayout
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
@@ -79,7 +76,7 @@ internal fun CouiShelfScreen(
     nav: AppRoutes,
 ) {
     CouiTheme {
-        val gridState = rememberLazyGridState()
+        val listState = rememberLazyListState()
         val columns = LocalWideLayout.current.gridColumns
 
         // 账本订阅、封面域名、主操作分派与删除确认都在共享骨架上；这里只读状态、只画卡片
@@ -91,33 +88,29 @@ internal fun CouiShelfScreen(
         val loaded = shelf.loaded
 
         val scrollBehavior = rememberCouiScreenScrollBehavior(
-            canScroll = { gridState.canScrollForward || gridState.canScrollBackward },
+            canScroll = { listState.canScrollForward || listState.canScrollBackward },
         )
 
         CouiScreenScaffold(
             title = SHELF_TITLE,
             onBack = onBack,
             scrollBehavior = scrollBehavior,
-            horizontalPadding = CouiPageDefaults.horizontalMargin,
         ) { innerPadding ->
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                state = gridState,
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .readableWidth()
                     .consumeWindowInsets(innerPadding),
                 contentPadding = innerPadding,
-                horizontalArrangement = Arrangement.spacedBy(CouiWorkCardTokens.GridSpacing),
-                verticalArrangement = Arrangement.spacedBy(CouiWorkCardTokens.GridSpacing),
                 overscrollEffect = rememberCouiOverscrollEffect(),
             ) {
                 when {
-                    !loaded -> item(key = "coui-shelf-loading", span = { GridItemSpan(maxLineSpan) }) {
+                    !loaded -> item(key = "coui-shelf-loading") {
                         CouiLoadingGroup(modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
                     }
 
-                    records.isEmpty() -> item(key = "coui-shelf-empty", span = { GridItemSpan(maxLineSpan) }) {
+                    records.isEmpty() -> item(key = "coui-shelf-empty") {
                         CouiEmptyGroup(
                             text = "暂无下载，在详情页点下载按钮，章节会出现在这里",
                             modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
@@ -125,35 +118,52 @@ internal fun CouiShelfScreen(
                     }
 
                     else -> {
-                        items(items = records, key = { "coui-shelf-" + it.photoId }) { record ->
-                            val albumId = shelfAlbumId(record)
-                            val coverUrl = remember(albumId, imageHost) {
-                                albumId?.let { CoverLocator.of(imageHost).cover(it, "_3x4") }
-                            }
-                            // 标签、进度条口径与主操作全部由 :core 的 presentRow 判定，这里只做渲染
-                            val row = presentRow(record)
-                            val label = stringResource(row.label.textRes())
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.TopCenter,
+                        val rowCount = (records.size + columns - 1) / columns
+                        items(
+                            count = rowCount,
+                            key = { rowIndex -> "coui-shelf-row-" + records[rowIndex * columns].photoId },
+                        ) { rowIndex ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = CouiPageDefaults.horizontalMargin,
+                                        end = CouiPageDefaults.horizontalMargin,
+                                        bottom = CouiWorkCardTokens.GridSpacing,
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(CouiWorkCardTokens.GridSpacing),
                             ) {
-                                CouiShelfCard(
-                                    title = record.title.ifBlank { record.photoId },
-                                    coverUrl = coverUrl,
-                                    albumId = albumId,
-                                    row = row,
-                                    subtitle = shelfSummary(record, row, label),
-                                    onClick = {
-                                        if (shelf.performPrimaryAction(record, row)) {
-                                            nav.reader(record.photoId, record.albumId)
+                                for (col in 0 until columns) {
+                                    val idx = rowIndex * columns + col
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        if (idx < records.size) {
+                                            val record = records[idx]
+                                            val albumId = shelfAlbumId(record)
+                                            val coverUrl = remember(albumId, imageHost) {
+                                                albumId?.let { CoverLocator.of(imageHost).cover(it, "_3x4") }
+                                            }
+                                            // 标签、进度条口径与主操作全部由 :core 的 presentRow 判定，这里只做渲染
+                                            val row = presentRow(record)
+                                            val label = stringResource(row.label.textRes())
+                                            CouiShelfCard(
+                                                title = record.title.ifBlank { record.photoId },
+                                                coverUrl = coverUrl,
+                                                albumId = albumId,
+                                                row = row,
+                                                subtitle = shelfSummary(record, row, label),
+                                                onClick = {
+                                                    if (shelf.performPrimaryAction(record, row)) {
+                                                        nav.reader(record.photoId, albumId)
+                                                    }
+                                                },
+                                                onDelete = { shelf.requestDelete(record) },
+                                            )
                                         }
-                                    },
-                                    onDelete = { shelf.requestDelete(record) },
-                                    actionLabel = stringResource(row.action.contentDescriptionRes()),
-                                )
+                                    }
+                                }
                             }
                         }
-                        item(key = "coui-shelf-footer", span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "coui-shelf-footer") {
                             // 本机快照无分页，页脚只表达「已到底」这一态
                             CouiLoadMoreFooter(
                                 loading = false,
@@ -189,7 +199,7 @@ internal fun CouiShelfScreen(
     }
 }
 
-/** 书架卡：整卡点击执行 presentRow 判定的主操作，右上角角标删除，未完成显示进度条。 */
+/** 书架卡：整卡点击执行 presentRow 判定的主操作，右上角角标删除，未完成显示进度条；禁用 Hero 避免污染详情飞行源表。 */
 @Composable
 private fun CouiShelfCard(
     title: String,
@@ -199,7 +209,6 @@ private fun CouiShelfCard(
     subtitle: String,
     onClick: () -> Unit,
     onDelete: () -> Unit,
-    actionLabel: String,
 ) {
     val scheme = CouiKitTheme.colorScheme
     CouiWorkGridCard(
@@ -207,11 +216,12 @@ private fun CouiShelfCard(
         coverUrl = coverUrl,
         onClick = onClick,
         albumId = albumId,
+        enableHero = false,
         coverContentDescription = title,
         subtitle = subtitle,
         badge = {
             CouiShelfDeleteBadge(
-                contentDescription = "删除 " + actionLabel,
+                contentDescription = "删除 " + title,
                 onClick = onDelete,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -231,7 +241,7 @@ private fun CouiShelfCard(
     )
 }
 
-/** 下载进度：卡宽只有 112dp，用 3dp 细条表达，比例按 presentRow 夹取过的页码算。 */
+/** 下载进度：3dp 细条，比例按 presentRow 夹取过的页码算。 */
 @Composable
 private fun ColumnScope.CouiShelfProgress(
     donePages: Int,

@@ -77,6 +77,7 @@ import com.jm3.app.miuix.ui.skin.LocalSkin
 import com.jm3.app.miuix.ui.skin.SkinShapes
 import com.jm3.core.AlbumPreviewPlan
 import com.jm3.core.ChapterLabels
+import com.jm3.core.DomainRoutes
 import com.jm3.core.Jm3Gateway
 import com.jm3.core.download.DownloadStore
 import com.jm3.core.history.HistoryRepository
@@ -144,6 +145,7 @@ internal fun AlbumDetailScreen(
     nav: AppRoutes,
     snackbarHostState: SnackbarHostState,
     gateway: Jm3Gateway,
+    routes: DomainRoutes,
     authCall: AuthCall,
     history: HistoryRepository,
     downloadManager: DownloadManager,
@@ -161,13 +163,13 @@ internal fun AlbumDetailScreen(
         initialCoverUrl = initialCoverUrl,
         snackbarHostState = snackbarHostState,
         gateway = gateway,
+        routes = routes,
         authCall = authCall,
         history = history,
         account = account,
         sessionCache = sessionCache,
         downloadManager = downloadManager,
         onOpenLogin = nav::login,
-        shareHost = { authCall.call { gateway.usedDomain() }.orDegrade<String?>(null) },
     )
     val stateHolder = scaffold.stateHolder
     val uiState = scaffold.uiState

@@ -21,6 +21,7 @@ import com.jm3.core.download.DownloadPresentation
 import com.jm3.core.download.DownloadShortText
 import com.jm3.core.download.DownloadText
 import com.jm3.core.download.DownloadTitle
+import kotlinx.coroutines.CancellationException
 
 /**
  * 下载通知：单渠道（IMPORTANCE_LOW，无声，不出横幅）。
@@ -28,8 +29,9 @@ import com.jm3.core.download.DownloadTitle
  * 「显示什么」由 :core 的 [com.jm3.core.download.present] 决定（[DownloadPresentation]），
  * 本对象只做两件事：选型 -> 字符串资源，选型 -> Android 通知构造器。
  *
- * Android 16.1+ 才走提升型持续通知（状态栏胶囊，[Notification.Builder.setRequestPromotedOngoing] +
- * [Notification.Builder.setShortCriticalText]）；16.0 及更低版本走 NotificationCompat 进度条形态。
+ * Android 16.0 走原生 [Notification.Builder] + [Notification.Builder.setShortCriticalText]，
+ * 16.1+ 追加 [Notification.Builder.setRequestPromotedOngoing] 请求状态栏胶囊；
+ * 任一 ROM 差异降级回 NotificationCompat 进度条形态，Android 15 及更低版本直接走 NotificationCompat。
  */
 internal object DownloadNotifier {
 
@@ -123,7 +125,7 @@ internal object DownloadNotifier {
     ): T = try {
         primary()
     } catch (failure: Throwable) {
-        if (failure is VirtualMachineError) throw failure
+        if (failure is CancellationException || failure is VirtualMachineError) throw failure
         onFallback(failure)
         fallback()
     }
@@ -248,7 +250,7 @@ internal object DownloadNotifier {
                     builder.setRequestPromotedOngoing(true)
                 }
             } catch (failure: Throwable) {
-                if (failure is VirtualMachineError) throw failure
+                if (failure is CancellationException || failure is VirtualMachineError) throw failure
                 Log.w("DownloadNotifier", "提升型持续通知标记不可用，保留普通通知", failure)
             }
         }

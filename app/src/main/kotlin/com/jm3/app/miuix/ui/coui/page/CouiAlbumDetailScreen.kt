@@ -2,7 +2,6 @@
 
 package com.jm3.app.miuix.ui.coui.page
 
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -28,13 +27,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,8 +51,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -74,10 +66,8 @@ import com.itos.coui.layout.Group
 import com.itos.coui.layout.Item
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.shape.CouiCapsuleShape
-import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
-import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
@@ -143,6 +133,7 @@ import com.jm3.app.miuix.ui.rememberReaderImageLoader
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.skin.LocalSkin
 import com.jm3.core.AlbumPreviewPlan
+import com.jm3.core.DomainRoutes
 import com.jm3.core.Jm3Gateway
 import com.jm3.core.download.DownloadStore
 import com.jm3.core.history.HistoryRepository
@@ -188,6 +179,7 @@ internal fun CouiAlbumDetailScreen(
     nav: AppRoutes,
     snackbarHostState: SnackbarHostState,
     gateway: Jm3Gateway,
+    routes: DomainRoutes,
     authCall: AuthCall,
     history: HistoryRepository,
     downloadManager: DownloadManager,
@@ -207,6 +199,7 @@ internal fun CouiAlbumDetailScreen(
             onOpenLogin = nav::login,
             snackbarHostState = snackbarHostState,
             gateway = gateway,
+            routes = routes,
             authCall = authCall,
             history = history,
             downloadManager = downloadManager,
@@ -229,6 +222,7 @@ private fun CouiAlbumDetailScreenBody(
     onOpenLogin: () -> Unit,
     snackbarHostState: SnackbarHostState,
     gateway: Jm3Gateway,
+    routes: DomainRoutes,
     authCall: AuthCall,
     history: HistoryRepository,
     downloadManager: DownloadManager,
@@ -246,13 +240,13 @@ private fun CouiAlbumDetailScreenBody(
         initialCoverUrl = initialCoverUrl,
         snackbarHostState = snackbarHostState,
         gateway = gateway,
+        routes = routes,
         authCall = authCall,
         history = history,
         account = account,
         sessionCache = sessionCache,
         downloadManager = downloadManager,
         onOpenLogin = onOpenLogin,
-        shareHost = { authCall.call { gateway.usedDomain() }.orDegrade<String?>(null) },
     )
     val stateHolder = scaffold.stateHolder
     val uiState = scaffold.uiState

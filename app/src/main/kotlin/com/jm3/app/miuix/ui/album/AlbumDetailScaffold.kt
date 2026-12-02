@@ -24,21 +24,25 @@ import com.jm3.app.miuix.ui.AlbumUiState
 import com.jm3.app.miuix.ui.LocalAlbumHeroHost
 import com.jm3.app.miuix.ui.SessionCache
 import com.jm3.app.miuix.ui.copyTextToClipboard
+import com.jm3.app.miuix.ui.orDegrade
 import com.jm3.core.AlbumPreviewPlan
 import com.jm3.core.ChapterLabels
+import com.jm3.core.DomainRoutes
 import com.jm3.core.Jm3Gateway
 import com.jm3.core.albumPreviewPlan
 import com.jm3.core.asAlbumDetailPort
 import com.jm3.core.history.HistoryRepository
 import com.jm3.core.model.AlbumDetail
 import com.jm3.core.model.Chapter
+import com.jm3.core.model.Jm3User
 import com.jm3.core.model.PageImage
 import com.jm3.core.model.PhotoPages
+import com.jm3.core.normalizeAlbumId
 import com.jm3.core.session.AccountManager
 import com.jm3.core.session.AuthCall
-import com.jm3.core.model.Jm3User
 import com.jm3.core.session.SessionOutcome
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -117,6 +121,10 @@ internal fun albumDownloadAll(
 internal fun shouldRestoreFolderSheet(snapshot: AlbumDetailUiSnapshot, folders: Map<String, String>): Boolean =
     snapshot.showFolderSheet && folders.isEmpty()
 
+/** 规整详情接口返回的作品编号：空白或占位 "0"/"-1" 时回退到路由参数。 */
+internal fun normalizeDetailAlbumId(detailId: String?, fallbackAlbumId: String): String =
+    normalizeAlbumId(detailId) ?: fallbackAlbumId
+
 /**
  * 相册详情页的共享状态编排：两套皮肤里逐字重复的那部分接线（快照读写、进页装载、
  * 预览取图、下载/复制/分享、收藏与关注动作）收在这里，皮肤只留视觉结构与 slot。
@@ -131,8 +139,8 @@ internal class AlbumDetailScaffoldState internal constructor(
     private val snackbarHostState: SnackbarHostState,
     private val downloadManager: DownloadManager,
     private val onOpenLogin: () -> Unit,
-    /** 分享链接的域名来源：Miuix 走会话闸门读网关，COUI 直读当前网关，故由皮肤注入。 */
-    private val shareHostRef: State<suspend () -> String?>,
+    /** 分享链接的域名来源：双皮肤统一经 `routes.usedDomain()` 读取当前有效线路。 */
+    private val shareHost: suspend () -> String?,
     private val uiStateRef: State<AlbumDetailViewState>,
     private val userRef: State<Jm3User?>,
     private val previewPages: MutableState<List<PageImage>>,
@@ -143,6 +151,7 @@ internal class AlbumDetailScaffoldState internal constructor(
     val stateHolder: AlbumDetailStateHolder,
     val albumId: String,
 ) {
+    private var sharing = false
     /** 当前页面状态。 */
     val uiState: AlbumDetailViewState get() = uiStateRef.value
 
@@ -184,7 +193,8 @@ internal class AlbumDetailScaffoldState internal constructor(
 
     /** 批量下载：只有全部章节都已在队列/已下载时才提示“无新增”，否则报告本次实际入队数量。 */
     fun downloadAll(albumId: String, chapters: List<Chapter>) {
-        val outcome = albumDownloadAll(albumId, chapters) { photoId, target, title ->
+        val targetAlbumId = normalizeDetailAlbumId(albumId, this.albumId)
+        val outcome = albumDownloadAll(targetAlbumId, chapters) { photoId, target, title ->
             downloadManager.enqueueChapter(photoId, target, title)
         } ?: return
         scope.launch { snackbarHostState.showSnackbar(outcome.message) }
@@ -194,7 +204,8 @@ internal class AlbumDetailScaffoldState internal constructor(
     fun downloadChapter(chapter: Chapter, albumId: String, title: String) {
         val photoId = chapter.id.trim()
         if (photoId.isEmpty()) return
-        val accepted = downloadManager.enqueueChapter(photoId, albumId, title)
+        val targetAlbumId = normalizeDetailAlbumId(albumId, this.albumId)
+        val accepted = downloadManager.enqueueChapter(photoId, targetAlbumId, title)
         scope.launch { snackbarHostState.showSnackbar(albumChapterDownloadMessage(accepted)) }
     }
 
@@ -202,15 +213,22 @@ internal class AlbumDetailScaffoldState internal constructor(
     fun copyText(label: String, value: String) =
         copyTextToClipboard(context, scope, snackbarHostState, label, value)
 
-    /** 分享作品：域名取不到时只分享标题。 */
+    /** 分享作品：域名取不到时只分享标题，防止连点重复弹出系统分享面板。 */
     fun share(detail: AlbumDetail) {
+        if (sharing) return
+        sharing = true
         scope.launch {
-            val text = albumShareText(detail.title, shareHostRef.value(), detail.id)
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
+            try {
+                val targetAlbumId = normalizeDetailAlbumId(detail.id, albumId)
+                val text = albumShareText(detail.title, shareHost(), targetAlbumId)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                context.startActivity(Intent.createChooser(send, "分享作品"))
+            } finally {
+                sharing = false
             }
-            context.startActivity(Intent.createChooser(send, "分享作品"))
         }
     }
 }
@@ -226,19 +244,19 @@ internal fun rememberAlbumDetailScaffoldState(
     initialCoverUrl: String?,
     snackbarHostState: SnackbarHostState,
     gateway: Jm3Gateway,
+    routes: DomainRoutes,
     authCall: AuthCall,
     history: HistoryRepository,
     account: AccountManager,
     sessionCache: SessionCache,
     downloadManager: DownloadManager,
     onOpenLogin: () -> Unit,
-    shareHost: suspend () -> String?,
 ): AlbumDetailScaffoldState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val heroHost = LocalAlbumHeroHost.current
     val userState = account.user.collectAsState()
-    val shareHostRef = rememberUpdatedState(shareHost)
+    val routesRef = rememberUpdatedState(routes)
     val snapshotState = rememberSaveable(albumId, stateSaver = AlbumDetailUiSnapshotSaver) {
         mutableStateOf(AlbumDetailUiSnapshot())
     }
@@ -279,7 +297,7 @@ internal fun rememberAlbumDetailScaffoldState(
     }
     // 阅读历史有写入/删除时自动刷新当前作品的续读与已读标记
     LaunchedEffect(albumId, history) {
-        history.version.drop(1).collect { stateHolder.loadHistory() }
+        history.version.drop(1).collectLatest { stateHolder.loadHistory() }
     }
     // 详情页预览：登录且详情就绪后取首章前几页；未登录、无章节、请求失败一律隐藏整块
     val previewPages = remember(albumId) { mutableStateOf<List<PageImage>>(emptyList()) }
@@ -299,7 +317,7 @@ internal fun rememberAlbumDetailScaffoldState(
             snackbarHostState = snackbarHostState,
             downloadManager = downloadManager,
             onOpenLogin = onOpenLogin,
-            shareHostRef = shareHostRef,
+            shareHost = { authCall.call { routesRef.value.usedDomain() }.orDegrade<String?>(null) },
             uiStateRef = uiStateState,
             userRef = userState,
             previewPages = previewPages,

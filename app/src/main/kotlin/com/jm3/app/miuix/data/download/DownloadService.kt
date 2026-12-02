@@ -17,6 +17,7 @@ import com.jm3.core.download.ForegroundAction
 import com.jm3.core.download.ForegroundPolicy
 import com.jm3.core.download.present
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,15 +64,23 @@ class DownloadService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        val notification = runCatching { DownloadNotifier.build(this, presentation) }
-            .onFailure { e ->
-                Log.w(TAG, "构建下载前台通知失败，跳过前台切换", e)
-                synchronized(policyLock) {
-                    policy.onServiceStopped()
-                }
-                stopSelf(startId)
+        val notification = try {
+            DownloadNotifier.build(this, presentation)
+        } catch (failure: Throwable) {
+            if (failure is CancellationException || failure is VirtualMachineError) throw failure
+            Log.w(TAG, "构建下载前台通知失败，尝试退场通知并退出前台", failure)
+            // 已通过 startForegroundService 拉起：Android 12+ 仍需尽力先 startForeground 再退场，避免超时异常。
+            val stopping = runCatching { DownloadNotifier.buildStopping(this) }
+                .onFailure { stopFailure -> Log.w(TAG, "构建退场通知失败", stopFailure) }
+                .getOrNull()
+            if (stopping != null) {
+                startForegroundSafely(stopping)
             }
-            .getOrNull() ?: return START_NOT_STICKY
+            coordinator.stopAndCancel()
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (startForegroundSafely(notification)) {
             synchronized(policyLock) {
                 policy.onServiceForeground()
@@ -125,11 +134,9 @@ class DownloadService : Service() {
         return runCatching {
             ServiceCompat.startForeground(this, DownloadNotifier.NOTIFICATION_ID, notification, type)
         }.onFailure { e ->
-            // 服务已 started 却没进入前台，5 秒后系统会抛 RemoteServiceException，必须主动结束。
+            // 服务已 started 却没进入前台，5 秒后系统会抛 RemoteServiceException，必须主动结束并清理调度器。
             Log.w(TAG, "startForeground 失败", e)
-            synchronized(policyLock) {
-                policy.onServiceStopped()
-            }
+            coordinator.stopAndCancel()
             stopSelf()
         }.isSuccess
     }
@@ -167,7 +174,7 @@ class DownloadService : Service() {
                         NotificationManagerCompat.from(app)
                             .notify(DownloadNotifier.NOTIFICATION_ID, DownloadNotifier.build(app, presentation))
                     } catch (e: Throwable) {
-                        if (e is VirtualMachineError) throw e
+                        if (e is CancellationException || e is VirtualMachineError) throw e
                         // 权限撤销或厂商通知接口异常：跳过本次进度刷新，服务继续运行
                         Log.w(TAG, "进度通知投递失败", e)
                     }

@@ -570,4 +570,78 @@ class AlbumHeroHostTest {
         host.syncSettledDetail("a1")
         assertTrue(host.detailUsesHero)
     }
+
+    @Test
+    fun `rememberAlbum 传入空白封面或标题时不覆盖已有有效缓存`() {
+        val host = AlbumHeroHost()
+        host.rememberAlbum(albumId, title = "原标题", coverUrl = coverUrl)
+
+        host.rememberAlbum(albumId, title = "   ", coverUrl = "")
+
+        assertEquals("原标题", host.albumTitle(albumId))
+        assertEquals(coverUrl, host.coverUrl(albumId))
+    }
+
+    @Test
+    fun `同屏多张相同作品卡片注销其一时回填存活卡片坐标`() {
+        val host = AlbumHeroHost()
+        val rectA = HeroRect(left = 10f, top = 20f, width = 60f, height = 80f)
+        val rectB = HeroRect(left = 100f, top = 20f, width = 60f, height = 80f)
+
+        host.registerCover(albumId, sourceKey = "cardA", url = coverUrl, rect = rectA, cornerDp = cardCorner, title = "卡片A")
+        host.registerCover(albumId, sourceKey = "cardB", url = "https://example.com/b.jpg", rect = rectB, cornerDp = cardCorner, title = "卡片B")
+        assertEquals(rectB, host.coverRect(albumId))
+
+        host.unregisterCover(albumId, sourceKey = "cardB", rect = rectB)
+        assertEquals(rectA, host.coverRect(albumId))
+        assertEquals(coverUrl, host.coverUrl(albumId))
+
+        host.unregisterCover(albumId, sourceKey = "cardA", rect = rectA)
+        assertNull(host.coverRect(albumId))
+        assertNull(host.coverUrl(albumId))
+    }
+
+    @Test
+    fun `嵌套同作品详情头图注销顶层时不误清存活层与备份`() {
+        val host = AlbumHeroHost()
+        val outerHeader = HeroRect(left = 16f, top = 40f, width = 120f, height = 160f)
+        val innerHeader = HeroRect(left = 24f, top = 60f, width = 120f, height = 160f)
+
+        host.registerCover(albumId, sourceKey = "listCard", url = coverUrl, rect = coverRect, cornerDp = cardCorner)
+        assertTrue(host.startForward(albumId, coverUrl, cardCorner))
+        host.registerHeader(albumId, sourceKey = "outer", url = coverUrl, rect = outerHeader, cornerDp = cardCorner)
+        host.registerHeader(albumId, sourceKey = "inner", url = coverUrl, rect = innerHeader, cornerDp = cardCorner)
+        assertTrue(host.resolvePending())
+        val forwardId = assertNotNull(host.flight).id
+        host.finishFlight(forwardId)
+
+        // 模拟列表卡片滑出视野并注销实时封面，且 inner 层退场；outer 仍在 headerSources 中，releaseBackup 不得清空备份
+        host.unregisterCover(albumId, sourceKey = "listCard", rect = coverRect)
+        host.unregisterHeader(albumId, sourceKey = "inner", rect = innerHeader)
+        host.releaseBackup(albumId)
+
+        assertEquals(outerHeader, host.headerRect(albumId))
+        assertTrue(host.startBackward(albumId))
+        val backwardId = assertNotNull(host.flight).id
+        host.finishFlight(backwardId)
+
+        // outer 也离场后释放备份；此时即使重放 origin，因实时与备份矩形均已清除，不再起飞
+        host.unregisterHeader(albumId, sourceKey = "outer", rect = outerHeader)
+        host.releaseBackup(albumId)
+        host.restoreOrigin(albumId)
+        assertNull(host.headerRect(albumId))
+        assertFalse(host.startBackward(albumId))
+    }
+
+    @Test
+    fun `latchDetailTransitionMode 直接锁存转场模式`() {
+        val host = AlbumHeroHost()
+        assertFalse(host.detailUsesHero)
+
+        host.latchDetailTransitionMode(true)
+        assertTrue(host.detailUsesHero)
+
+        host.latchDetailTransitionMode(false)
+        assertFalse(host.detailUsesHero)
+    }
 }

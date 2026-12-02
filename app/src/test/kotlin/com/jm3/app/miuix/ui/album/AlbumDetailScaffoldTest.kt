@@ -194,6 +194,16 @@ class AlbumDetailScaffoldTest {
             ),
         )
     }
+
+    @Test
+    fun 详情作品编号规整_空白或占位值回退路由编号() {
+        assertEquals("42", normalizeDetailAlbumId(null, "42"))
+        assertEquals("42", normalizeDetailAlbumId("", "42"))
+        assertEquals("42", normalizeDetailAlbumId("   ", "42"))
+        assertEquals("42", normalizeDetailAlbumId("0", "42"))
+        assertEquals("42", normalizeDetailAlbumId("-1", "42"))
+        assertEquals("9527", normalizeDetailAlbumId(" 9527 ", "42"))
+    }
 }
 
 /** 构造详情：只有标题与章节树是被测逻辑关心的字段。 */

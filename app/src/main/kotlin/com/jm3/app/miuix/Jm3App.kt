@@ -285,7 +285,8 @@ private class AlbumDetailAdaptiveTransition(
 ) : NavTransition {
     override val opaqueDepth: Float get() = 1f
     override val dismissDirection: NavSwipeDirection get() = NavSwipeDirection.LeftToRight
-    override val motion: NavMotion get() = heroTransition.motion
+    override val motion: NavMotion
+        get() = if (useHero()) heroTransition.motion else fallbackTransition.motion
 
     override fun scrimFraction(scope: NavTransitionScope): Float =
         if (useHero()) heroTransition.scrimFraction(scope) else fallbackTransition.scrimFraction(scope)

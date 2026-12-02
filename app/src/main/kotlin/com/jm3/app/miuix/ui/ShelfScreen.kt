@@ -20,6 +20,7 @@ import com.jm3.app.miuix.data.download.contentDescriptionRes
 import com.jm3.app.miuix.data.download.textRes
 import com.jm3.app.miuix.ui.components.BackButton
 import com.jm3.app.miuix.ui.components.CenteredEmptyState
+import com.jm3.app.miuix.ui.components.LoadingScreen
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.overlayDialogMaxWidth
 import com.jm3.app.miuix.ui.glass.GlassScaffold
@@ -76,7 +77,9 @@ internal fun ShelfScreen(
             )
         },
     ) { innerPadding ->
-        if (records.isEmpty()) {
+        if (!shelf.loaded) {
+            LoadingScreen(modifier = Modifier.padding(innerPadding))
+        } else if (records.isEmpty()) {
             CenteredEmptyState(
                 title = "暂无下载",
                 hint = "在详情页点下载按钮，章节会出现在这里",
@@ -107,7 +110,7 @@ internal fun ShelfScreen(
                         startAction = {
                             WorkThumbnail(
                                 url = coverUrl,
-                                albumId = albumId,
+                                albumId = null,
                                 contentDescription = record.title,
                             )
                         },
@@ -123,14 +126,14 @@ internal fun ShelfScreen(
                             null
                         },
                         onClick = {
-                            if (row.action == DownloadAction.Open) nav.reader(record.photoId, record.albumId)
+                            if (row.action == DownloadAction.Open) nav.reader(record.photoId, albumId)
                         },
                         endActions = {
                             // 状态主操作与删除收敛为图标按钮，避免双 TextButton 挤压标题区
                             val actionLabel = stringResource(row.action.contentDescriptionRes())
                             when (row.action) {
                                 DownloadAction.Open -> IconButton(
-                                    onClick = { nav.reader(record.photoId, record.albumId) },
+                                    onClick = { nav.reader(record.photoId, albumId) },
                                 ) {
                                     Icon(MiuixIcons.Play, contentDescription = actionLabel)
                                 }

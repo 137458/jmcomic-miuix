@@ -114,4 +114,20 @@ class DownloadServiceCoordinatorTest {
         assertEquals("compat-from-field", fromFieldError)
         assertEquals("compat-from-runtime", fromRuntime)
     }
+
+    @Test
+    fun `提升型通知构建遇到 CancellationException 与 VirtualMachineError 原样重抛`() {
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> {
+            DownloadNotifier.buildNotificationWithFallback(
+                primary = { throw kotlinx.coroutines.CancellationException("cancelled") },
+                fallback = { "fallback" },
+            )
+        }
+        kotlin.test.assertFailsWith<OutOfMemoryError> {
+            DownloadNotifier.buildNotificationWithFallback(
+                primary = { throw OutOfMemoryError("oom") },
+                fallback = { "fallback" },
+            )
+        }
+    }
 }

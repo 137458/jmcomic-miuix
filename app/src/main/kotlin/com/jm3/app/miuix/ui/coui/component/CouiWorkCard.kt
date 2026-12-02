@@ -298,6 +298,7 @@ fun CouiWorkGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     albumId: String? = null,
+    enableHero: Boolean = true,
     coverContentDescription: String? = null,
     subtitle: String? = null,
     category: String? = null,
@@ -338,7 +339,7 @@ fun CouiWorkGridCard(
                 indication = null,
                 role = Role.Button,
             ) {
-                if (albumId != null) heroHost?.startForward(albumId, coverUrl, cornerDp, title)
+                if (enableHero && albumId != null) heroHost?.startForward(albumId, coverUrl, cornerDp, title)
                 onClick()
             },
     ) {
@@ -349,7 +350,7 @@ fun CouiWorkGridCard(
         ) {
             CouiWorkCover(
                 url = coverUrl,
-                albumId = albumId,
+                albumId = if (enableHero) albumId else null,
                 title = title,
                 contentDescription = coverContentDescription,
                 shape = RectangleShape,
