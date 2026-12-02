@@ -50,32 +50,39 @@ interface AlbumDetailPort {
 }
 
 /** 把整宽网关收成详情页那 10 个方法；纯转发，不做任何判断。 */
-fun Jm3Gateway.asAlbumDetailPort(): AlbumDetailPort = GatewayAlbumDetailPort(this)
+fun Jm3Gateway.asAlbumDetailPort(): AlbumDetailPort = GatewayAlbumDetailPort { this }
 
-private class GatewayAlbumDetailPort(private val gateway: Jm3Gateway) : AlbumDetailPort {
-    override fun album(albumId: String): AlbumDetail = gateway.album(albumId)
+/** 每次调用实时读取当前网关，供切线后会替换网关实例的长驻页面复用。 */
+fun albumDetailPort(gatewayProvider: () -> Jm3Gateway): AlbumDetailPort =
+    GatewayAlbumDetailPort(gatewayProvider)
 
-    override fun comments(albumId: String, page: Int): CommentPage = gateway.comments(albumId, page)
+private class GatewayAlbumDetailPort(
+    private val gatewayProvider: () -> Jm3Gateway,
+) : AlbumDetailPort {
+    override fun album(albumId: String): AlbumDetail = gatewayProvider().album(albumId)
 
-    override fun postComment(albumId: String, text: String) = gateway.postComment(albumId, text)
+    override fun comments(albumId: String, page: Int): CommentPage = gatewayProvider().comments(albumId, page)
+
+    override fun postComment(albumId: String, text: String) = gatewayProvider().postComment(albumId, text)
 
     override fun replyComment(albumId: String, text: String, parentCommentId: String) =
-        gateway.replyComment(albumId, text, parentCommentId)
+        gatewayProvider().replyComment(albumId, text, parentCommentId)
 
-    override fun toggleLike(albumId: String) = gateway.toggleLike(albumId)
+    override fun toggleLike(albumId: String) = gatewayProvider().toggleLike(albumId)
 
-    override fun isTracking(albumId: String): Boolean = gateway.isTracking(albumId)
+    override fun isTracking(albumId: String): Boolean = gatewayProvider().isTracking(albumId)
 
-    override fun setTracking(albumId: String) = gateway.setTracking(albumId)
+    override fun setTracking(albumId: String) = gatewayProvider().setTracking(albumId)
 
-    override fun favorites(page: Int): FavoritePage = gateway.favorites(page)
+    override fun favorites(page: Int): FavoritePage = gatewayProvider().favorites(page)
 
     override fun manageFavoriteFolder(
         action: FavoriteFolderAction,
         folderId: String,
         name: String,
         albumId: String,
-    ): FolderOperation = gateway.manageFavoriteFolder(action, folderId, name, albumId)
+    ): FolderOperation = gatewayProvider().manageFavoriteFolder(action, folderId, name, albumId)
 
-    override fun toggleFavorite(albumId: String, folderId: String) = gateway.toggleFavorite(albumId, folderId)
+    override fun toggleFavorite(albumId: String, folderId: String) =
+        gatewayProvider().toggleFavorite(albumId, folderId)
 }

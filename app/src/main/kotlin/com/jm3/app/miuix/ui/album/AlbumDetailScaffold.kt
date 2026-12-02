@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import com.jm3.app.miuix.ScreenDeps
@@ -27,8 +26,8 @@ import com.jm3.app.miuix.ui.copyTextToClipboard
 import com.jm3.app.miuix.ui.orDegrade
 import com.jm3.core.AlbumPreviewPlan
 import com.jm3.core.ChapterLabels
+import com.jm3.core.albumDetailPort
 import com.jm3.core.albumPreviewPlan
-import com.jm3.core.asAlbumDetailPort
 import com.jm3.core.model.AlbumDetail
 import com.jm3.core.model.Chapter
 import com.jm3.core.model.Jm3User
@@ -245,14 +244,13 @@ internal fun rememberAlbumDetailScaffoldState(
     val scope = rememberCoroutineScope()
     val heroHost = LocalAlbumHeroHost.current
     val userState = deps.account.user.collectAsState()
-    val routesRef = rememberUpdatedState(deps.routes)
     val snapshotState = rememberSaveable(albumId, stateSaver = AlbumDetailUiSnapshotSaver) {
         mutableStateOf(AlbumDetailUiSnapshot())
     }
     val stateHolder = remember(albumId, deps) {
         AlbumDetailStateHolder(
             albumId = albumId,
-            gateway = deps.gateway.asAlbumDetailPort(),
+            gateway = albumDetailPort { deps.gateway },
             authCall = deps.authCall,
             history = deps.history,
             scope = scope,
@@ -306,7 +304,7 @@ internal fun rememberAlbumDetailScaffoldState(
             snackbarHostState = snackbarHostState,
             downloadManager = deps.downloadManager,
             onOpenLogin = onOpenLogin,
-            shareHost = { deps.authCall.call { routesRef.value.usedDomain() }.orDegrade<String?>(null) },
+            shareHost = { deps.authCall.call { deps.routes.usedDomain() }.orDegrade<String?>(null) },
             uiStateRef = uiStateState,
             userRef = userState,
             previewPages = previewPages,
