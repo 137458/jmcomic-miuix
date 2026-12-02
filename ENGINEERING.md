@@ -54,18 +54,18 @@
 - 唯一长期协程作用域是 `appScope`（`Jm3App.kt:164`，`SupervisorJob() + Dispatchers.IO`）。禁止 `GlobalScope`。
 - `appScope` 现有用途限于以下场景，禁止承载界面状态：
     - 装配注入与 `ScreenDeps.appScope`
-    - `ApiDomain`（`Jm3App.kt:214`、`ApiDomain.kt:131`）、`UpdateDomain`（`:16`、`:39`）
+    - `ApiDomain`（`Jm3App.kt:214`、`ApiDomain.kt:137`）、`UpdateDomain`（`:16`、`:39`）
     - `DownloadManager`（`:28`、`:57`、`:62`）、`DownloadService`（`:168`、`:199`、`:206`）
     - `MainActivity.onStop`（`:79`）
     - 退出阅读器补记页码（`ui/ReaderEffects.kt:213`，作用域经 `ui/ReaderPages.kt:259` 传入，COUI 侧 `ui/coui/page/CouiReaderPages.kt:306`）
     - 快速退出阅读页入口异步补记本地与云端观看历史（`ui/reader/ReaderEntryScaffold.kt:330`）
-    - 设置页偏好写盘（`ScreenDeps.kt:167-172`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:611`、`:755`）
+    - 设置页偏好写盘（`ScreenDeps.kt:173-178`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:617`、`:772`）
 - 偏好写盘必须挂进程作用域：退出设置页会取消 `rememberCoroutineScope`，内存态与 DataStore 会半途不一致。
 - 新增 `appScope` 用法须说明为何无法挂 `rememberCoroutineScope`。
 - 不引入 `ViewModel`。屏幕状态用 `remember` 与 `LaunchedEffect` 编排；状态复杂时抽纯 Kotlin 容器（如 `AlbumDetailStateHolder`）。
 - 路由目标只在 `AppRoutes`（`ui/route/AppRoutes.kt:15`）拼装。构造只收两个出口：`push`（`:16`）与 `replaceTop`（`:17`）。
 - 对外 23 个语义动作（`:19-68`），例 `album`（`:44`）、`reader`（`:47`）、`readerAt`（`:50`）、`nextChapter`（`:54`，同层替换）、`search`（`:68`）。表在 `Jm3App.kt:528` 构造一次（`remember(backStack)`）。
-- 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`（`ui/MainScreen.kt:87`、`ui/AlbumDetailScreen.kt:136`、`ui/coui/page/CouiMainScreen.kt:77`）。
+- 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`（`ui/MainScreen.kt:87`、`ui/AlbumDetailScreen.kt:143`、`ui/coui/page/CouiMainScreen.kt:77`）。
 - `Jm3NavHost.kt:89` 起 22 个 `entry`（已将观看记录合并入 `Route.History`），除登录与更新外，每个 entry 的两种皮肤各传一次 `nav = nav`；`ui/MainScreen.kt` 再转发给四个页签。
 - 路由改名、加参数或把二级页改成同层替换，只改表内一行，屏幕零改动。
 - 网关调用一律经 `AuthCall.call`（`core/src/main/kotlin/com/jm3/core/session/AuthCall.kt:36`）。禁止屏幕自写 `withContext(Dispatchers.IO)` 调网关，禁止跳过启动闸门与统一失效回调。
@@ -149,12 +149,12 @@
 
 ### 2.2 线路切换与域名来源
 
-- 网关实例切换走 `ApiDomain.gatewayOverride`（`data/ApiDomain.kt:53`，双检读写在 `:61`、`:100`、`:105`）与 `GatewayFactory`（`core/src/main/kotlin/com/jm3/core/GatewayFactory.kt:17`）。
+- 网关实例切换走 `ApiDomain.gatewayOverride`（`data/ApiDomain.kt:53`，双检读写在 `:61`、`:103`、`:108`）与 `GatewayFactory`（`core/src/main/kotlin/com/jm3/core/GatewayFactory.kt:17`）。
 - 域名清洗一律经 `Domains`（`core/src/main/kotlin/com/jm3/core/settings/Domains.kt:6`）。禁止在屏幕硬编码 URL。
 - 线路可观测面收在 `DomainRoutes`（`Jm3Gateway.kt:55`）：暴露 `usedDomain`（`:57`）、`candidateDomains`（`:60`）、`domainsReady`（`:63`）、`domainLatency`（`:66`）与 `reprobeDomains`（`:69`）。网关侧五个 override 只做转发（`:547-557`），生产实现 `LibraryDomainControls`（`:680` 起）委托库客户端（自动模式下 `usedDomain` 读取已就绪的 `domainManager.bestDomain`，`candidateDomains` 直接读 `domainManager.domains` 不阻塞）。
 - 屏幕经 `ScreenDeps.routes`（`ScreenDeps.kt:71`）读取，现有消费点集中在共享骨架：
-    - `ui/settings/SettingsScaffold.kt:408-410`、`:519`、`:569`、`:572`
-    - `ui/album/AlbumDetailScaffold.kt:248`、`:309`（双皮肤详情页统一经 `deps.routes` 消费 `usedDomain()`）
+    - `ui/settings/SettingsScaffold.kt:414-416`、`:525`、`:575`、`:578`
+    - `ui/album/AlbumDetailScaffold.kt:307`（双皮肤详情页统一经 `deps.routes` 消费 `usedDomain()`）
     - `ui/tasks/TasksScaffold.kt:376`、`:381`
     - `ui/shelf/ShelfScaffold.kt:183`、`:187`
     - `ui/CheckInLoadPolicy.kt:457`、`ui/reader/ReaderEntryScaffold.kt:143`
@@ -251,11 +251,11 @@
 
 ### 5.4 动效、共享元素与大屏窗口
 
-- **封面骨架**只挂载于 `AlbumCoverImage`（`ui/AlbumHero.kt:505`），外部卡片不再重复套用骨架修饰符。
+- **封面骨架**只挂载于 `AlbumCoverImage`（`ui/AlbumHero.kt:562`），外部卡片不再重复套用骨架修饰符。
 - **沉浸式**由 `MainActivity.kt:27` 开启，`MainActivity.kt:84` 把音量键分发给 `ReaderVolumeKeys`（`ui/ReaderScreen.kt:29`）。
 - 长图缩放覆盖层打开时，音量键**不消费并返回 `false`**，按键交回系统（`ui/ReaderEffects.kt:246-248`；COUI 策略 `ui/coui/page/CouiReaderLogic.kt:150-154` 的 `couiShouldHandleReaderVolumeKey` 同时要求无覆盖层、无弹窗）。禁止把覆盖层态写成消费。
 - 销毁时须校验回调归属后再置空（`ReaderEffects.kt:260-263`、`ui/coui/page/CouiReaderPages.kt:562`）。
-- **共享元素飞行**：列表与相关作品侧挂 `.albumHeroCover`（`AlbumHero.kt:631`），详情侧挂 `.albumHeroHeader`（`:752`）。列表卡片圆角读 `LocalSkin.current.shapes.cardCorner`，COUI 详情相关推荐封面读 `LocalSkin.current.shapes.controlCorner`；行卡缩略图 `HERO_THUMB_CORNER_DP = 8f`（`:518`），角标 `HERO_BADGE_CORNER_DP = 6f`（`:521`）。
+- **共享元素飞行**：列表与相关作品侧挂 `.albumHeroCover`（`AlbumHero.kt:715`），详情侧挂 `.albumHeroHeader`（`:838`）。列表卡片圆角读 `LocalSkin.current.shapes.cardCorner`，COUI 详情相关推荐封面读 `LocalSkin.current.shapes.controlCorner`；行卡缩略图 `HERO_THUMB_CORNER_DP = 8f`（`:602`），角标 `HERO_BADGE_CORNER_DP = 6f`（`:605`）。
 - 存在共享封面飞行（`heroHost.detailUsesHero` 为真）时，详情路由转场固定为纯 alpha 渐变（`albumDetailTransitionFor` / `AlbumDetailAdaptiveTransition`，`Jm3App.kt`），禁止改为水平位移动画；无共享封面可飞（如评论区作品文字链接、未加载完封面）时，退化为常规侧滑转场（`subPageTransition ?: NavTransitions.MiuixDefault`）。
 - **窗口尺寸**统一读 `rememberWindowDpSize()`（`ui/AdaptiveLayout.kt:76`），整数断点用 `Dp.toLayoutDpInt()`（`:83`）向下取整。禁止使用 `Configuration.screenWidthDp`。
 - 大屏阈值集中于 `WideLayoutPolicy`（`core/src/main/kotlin/com/jm3/core/layout/WideLayoutPolicy.kt:22`）：中屏 `600 dp`（`:25`）、大屏 `840 dp`（`:28`）、中屏正文列上限 `720 dp`（`:45`）、大屏正文列上限 `1,120 dp`（`:53`）、详情双栏条件（`:56`、`:59`、`:62`）、侧栏宽高双条件（`:78`）。行卡两列与网格列数均从此处派生。
@@ -302,28 +302,28 @@
 
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
-- **`:core`**：80 个测试类 / 777 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：142 个测试类 / 1,258 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：222 个测试类 / 2,035 个用例，0 失败、0 跳过（222 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
+- **`:core`**：81 个测试类 / 778 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
+- **`:app`**：142 个测试类 / 1,270 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：223 个测试类 / 2,048 个用例，0 失败、0 跳过（223 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest`、`WeekScaffoldTest`。
 
 规模靠前的骨架测试：
 
-- `FavoriteScaffoldTest`（44）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
-- `ForumScaffoldTest`（23）、`BrowseScaffoldTest`（22）、`MainScaffoldTest`（22）
-- `NotificationsScaffoldTest`（21）、`HistoryScaffoldTest`（20）、`TrackingScaffoldTest`（19）
-- `WeekScaffoldTest`（19）、`SettingsScaffoldTest`（19）、`MineScaffoldTest`（18）
+- `FavoriteScaffoldTest`（47）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
+- `SettingsScaffoldTest`（24）、`ForumScaffoldTest`（23）、`BrowseScaffoldTest`（22）
+- `MainScaffoldTest`（22）、`NotificationsScaffoldTest`（21）、`HistoryScaffoldTest`（20）
+- `TrackingScaffoldTest`（19）、`WeekScaffoldTest`（19）、`MineScaffoldTest`（18）
 - `WatchHistoryScaffoldTest`（18）、`SettingsSectionsTest`（18）、`AlbumDetailScaffoldTest`（17）
 - `UpdateScaffoldTest`（17）、`ShelfScaffoldTest`（17）
 
 典型纯逻辑测试：
 
-- `AccountManagerTest`（39）、`AlbumHeroHostTest`（35）、`AlbumHeroLogicTest`（31）
+- `AccountManagerTest`（39）、`AlbumHeroHostTest`（37）、`AlbumHeroLogicTest`（31）
 - `ReaderPageLogicTest`（31）、`CheckInLoadPolicyTest`（30）、`MappersTest`（30）
 - `ReaderProgressCodecTest`（27）、`CouiWorkCardLayoutTest`（26）、`DownloadQueueTest`（23）
 - `PagedFeedTest`（22）、`ReaderZoomLogicTest`（22）、`SessionListLoaderTest`（22）
-- `PagingBehaviorTest`（21）、`CouiFeedPolicyTest`（21）、`SessionCacheTest`（16）
+- `PagingBehaviorTest`（21）、`CouiFeedPolicyTest`（21）、`SessionCacheTest`（17）
 
 ### 6.4 核心边界测试清单
 
@@ -357,15 +357,15 @@
 - **列表加载编排**
     - 首屏、刷新、触底、跳页四类请求的代次丢弃与失败落点 → `SessionListLoaderTest`（22）
     - 失败落点细则：有内容保留并提示、无内容整屏、`goToPage` 保留旧页、刷新与跳页失败不占用页脚重试位
-    - `ListStateCache` 只收已落定快照、按账号分仓、`forgetPages` 与 `clear` 作废语义 → `SessionCacheTest`（15）
+    - `ListStateCache` 只收已落定快照、按账号分仓、`forgetPages` 与 `clear` 作废语义 → `SessionCacheTest`（17）
 - **阅读器、转场、布局与皮肤**
     - 缩放与边缘翻页 → `ReaderZoomLogicTest`（22）
     - 页框比例与解码上限 → `ReaderPageLogicTest`（31）、`ReaderPageBackfillTest`（8）
     - 页码计划与跳页冻结 → `ReaderPagePlanTest`（12）
     - 恢复时序与写盘闸门 → `ReaderSessionTest`（13）；预取步进 → `ReaderPrefetchTest`
     - 进度编解码 → `ReaderProgressCodecTest`（27）
-    - 共享元素几何、宿主状态机与缓存尺寸 → `AlbumHeroLogicTest`（31）、`AlbumHeroHostTest`（33）、`AlbumHeroStateMachineTest`（13）、`AlbumHeroCoverSizeTest`（4）
-    - 详情状态容器 → `AlbumDetailStateHolderTest`（17）
+    - 共享元素几何、宿主状态机与缓存尺寸 → `AlbumHeroLogicTest`（31）、`AlbumHeroHostTest`（37）、`AlbumHeroStateMachineTest`（13）、`AlbumHeroCoverSizeTest`（4）
+    - 详情状态容器 → `AlbumDetailStateHolderTest`（19）
     - 加载结局翻译与两钩子分支 → `ScreenLoadPlanTest`（6）、`ListOutcomeTest`、`NovelActionNoticeTest`
     - 签到策略 → `CheckInLoadPolicyTest`（30）
     - 玻璃表面、能力门槛与顶栏分档 → `GlassSurfaceTest`、`InteractiveHighlightTest`、`ShaderCapabilityTest`（3）、`TopBarGlassTest`（5）
@@ -441,7 +441,7 @@
 3. **放大边缘翻页暂不做跟手拖拽**：跟手拖拽需重构 `HorizontalPager` 滚动源，改动面大于收益，维持松手判定后弹性翻页（`reader/ReaderEdgeDrag.kt:12-49`）。
 4. **运行验证缺口**：
     - 已真机验证：小米 15（`targetSdk 36`）上的阅读器缩放与边缘翻页、双击整屏缩放覆盖层、`dataSync` 前台服务与进度通知（含提升型分支）。
-    - 未真机验证：全仓主要靠编译、222 个测试类（2,024 个用例）的 JVM 单测与 Release 打包（R8 + lintVital）把关。待补测项：
+    - 未真机验证：全仓主要靠编译、223 个测试类（2,048 个用例）的 JVM 单测与 Release 打包（R8 + lintVital）把关。待补测项：
         - 共享元素飞行轨迹与返回落点、封面骨架下沉后的转场观感
         - 切换标签后的滚动状态保存、`onTimeout` 6 小时超时回调（`DownloadService.kt:80`）
         - 窄屏与多折叠窗口下的双栏与列表边界
