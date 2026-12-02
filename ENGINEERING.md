@@ -58,14 +58,14 @@
     - `DownloadManager`（`:28`、`:57`、`:62`）、`DownloadService`（`:168`、`:199`、`:206`）
     - `MainActivity.onStop`（`:79`）
     - 退出阅读器补记页码（`ui/ReaderEffects.kt:213`，作用域经 `ui/ReaderPages.kt:259` 传入，COUI 侧 `ui/coui/page/CouiReaderPages.kt:306`）
-    - 快速退出阅读页入口异步补记本地与云端观看历史（`ui/reader/ReaderEntryScaffold.kt:320`）
-    - 设置页偏好写盘（`ScreenDeps.kt:167-172`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:611`、`:651`、`:731`）
+    - 快速退出阅读页入口异步补记本地与云端观看历史（`ui/reader/ReaderEntryScaffold.kt:330`）
+    - 设置页偏好写盘（`ScreenDeps.kt:167-172`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:611`、`:755`）
 - 偏好写盘必须挂进程作用域：退出设置页会取消 `rememberCoroutineScope`，内存态与 DataStore 会半途不一致。
 - 新增 `appScope` 用法须说明为何无法挂 `rememberCoroutineScope`。
 - 不引入 `ViewModel`。屏幕状态用 `remember` 与 `LaunchedEffect` 编排；状态复杂时抽纯 Kotlin 容器（如 `AlbumDetailStateHolder`）。
 - 路由目标只在 `AppRoutes`（`ui/route/AppRoutes.kt:15`）拼装。构造只收两个出口：`push`（`:16`）与 `replaceTop`（`:17`）。
 - 对外 23 个语义动作（`:19-68`），例 `album`（`:44`）、`reader`（`:47`）、`readerAt`（`:50`）、`nextChapter`（`:54`，同层替换）、`search`（`:68`）。表在 `Jm3App.kt:528` 构造一次（`remember(backStack)`）。
-- 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`（`ui/MainScreen.kt:87`、`ui/AlbumDetailScreen.kt:140`、`ui/coui/page/CouiMainScreen.kt:77`）。
+- 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`（`ui/MainScreen.kt:87`、`ui/AlbumDetailScreen.kt:136`、`ui/coui/page/CouiMainScreen.kt:77`）。
 - `Jm3NavHost.kt:89` 起 22 个 `entry`（已将观看记录合并入 `Route.History`），除登录与更新外，每个 entry 的两种皮肤各传一次 `nav = nav`；`ui/MainScreen.kt` 再转发给四个页签。
 - 路由改名、加参数或把二级页改成同层替换，只改表内一行，屏幕零改动。
 - 网关调用一律经 `AuthCall.call`（`core/src/main/kotlin/com/jm3/core/session/AuthCall.kt:36`）。禁止屏幕自写 `withContext(Dispatchers.IO)` 调网关，禁止跳过启动闸门与统一失效回调。
@@ -132,7 +132,7 @@
 - `AccountManager` 只依赖 `SessionAuth` 的 6 个鉴权方法；下载取页组件只依赖 `PhotoSource` 的 `photo`（`:17`）与 `imageBytes`（`:20`）。被测方只依赖它实际用到的面。
 - 测试替身禁止伪造整张网关：
     - `:core` 侧 `FakeSessionAuth`（`core/src/test/kotlin/com/jm3/core/FakeSessionAuth.kt:15`）只实现 6 个方法，未配置的 `login` 直接 `error(...)`（`:25-27`）
-    - `:app` 侧确需整张网关时用 `FakeGateway`（`app/src/test/kotlin/com/jm3/app/miuix/data/FakeGateway.kt:50`），65 个业务方法一律经 `unexpected`（`:60`）失败，只许 `close` 生效
+    - `:app` 侧确需整张网关时用 `FakeGateway`（`app/src/test/kotlin/com/jm3/app/miuix/data/FakeGateway.kt:50`），64 个业务方法一律经 `unexpected`（`:60`）失败，只许 `close` 生效
 - 禁止用反射代理按方法名字符串分派（改接口在编译期无反应），也禁止替身返回兜底假数据让误调静默通过。
 - 协议库 `io.github.jukomu.jmcomic` 只允许出现在 `:core` 主代码，经 `implementation(libs.jmcomic.api)`（`core/build.gradle.kts:18`）内部使用、不再对外暴露。禁止在 `:app` 直接实例化底层协议客户端。
 - `:core` 直用的 okhttp（`Cookie` / `HttpUrl`）由 `implementation(libs.okhttp)`（`core/build.gradle.kts:22-24`）显式声明，不吃 `jmcomic-core` 的传递依赖。
@@ -154,7 +154,7 @@
 - 线路可观测面收在 `DomainRoutes`（`Jm3Gateway.kt:55`）：暴露 `usedDomain`（`:57`）、`candidateDomains`（`:60`）、`domainsReady`（`:63`）、`domainLatency`（`:66`）与 `reprobeDomains`（`:69`）。网关侧五个 override 只做转发（`:547-557`），生产实现 `LibraryDomainControls`（`:680` 起）委托库客户端（自动模式下 `usedDomain` 读取已就绪的 `domainManager.bestDomain`，`candidateDomains` 直接读 `domainManager.domains` 不阻塞）。
 - 屏幕经 `ScreenDeps.routes`（`ScreenDeps.kt:71`）读取，现有消费点集中在共享骨架：
     - `ui/settings/SettingsScaffold.kt:408-410`、`:519`、`:569`、`:572`
-    - `ui/album/AlbumDetailScaffold.kt:247`、`:320`（双皮肤详情页统一传入 `routes` 消费 `usedDomain()`）
+    - `ui/album/AlbumDetailScaffold.kt:248`、`:309`（双皮肤详情页统一经 `deps.routes` 消费 `usedDomain()`）
     - `ui/tasks/TasksScaffold.kt:376`、`:381`
     - `ui/shelf/ShelfScaffold.kt:183`、`:187`
     - `ui/CheckInLoadPolicy.kt:457`、`ui/reader/ReaderEntryScaffold.kt:143`
@@ -302,28 +302,28 @@
 
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
-- **`:core`**：80 个测试类 / 776 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：142 个测试类 / 1,248 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：222 个测试类 / 2,024 个用例，0 失败、0 跳过（222 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
+- **`:core`**：80 个测试类 / 777 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
+- **`:app`**：142 个测试类 / 1,258 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：222 个测试类 / 2,035 个用例，0 失败、0 跳过（222 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest`、`WeekScaffoldTest`。
 
 规模靠前的骨架测试：
 
-- `FavoriteScaffoldTest`（43）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
+- `FavoriteScaffoldTest`（44）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
 - `ForumScaffoldTest`（23）、`BrowseScaffoldTest`（22）、`MainScaffoldTest`（22）
 - `NotificationsScaffoldTest`（21）、`HistoryScaffoldTest`（20）、`TrackingScaffoldTest`（19）
-- `WeekScaffoldTest`（19）、`MineScaffoldTest`（18）、`WatchHistoryScaffoldTest`（18）
-- `SettingsSectionsTest`（18）、`AlbumDetailScaffoldTest`（17）、`UpdateScaffoldTest`（17）
-- `ShelfScaffoldTest`（17）、`SettingsScaffoldTest`（16）
+- `WeekScaffoldTest`（19）、`SettingsScaffoldTest`（19）、`MineScaffoldTest`（18）
+- `WatchHistoryScaffoldTest`（18）、`SettingsSectionsTest`（18）、`AlbumDetailScaffoldTest`（17）
+- `UpdateScaffoldTest`（17）、`ShelfScaffoldTest`（17）
 
 典型纯逻辑测试：
 
-- `AccountManagerTest`（39）、`AlbumHeroHostTest`（33）、`AlbumHeroLogicTest`（31）
+- `AccountManagerTest`（39）、`AlbumHeroHostTest`（35）、`AlbumHeroLogicTest`（31）
 - `ReaderPageLogicTest`（31）、`CheckInLoadPolicyTest`（30）、`MappersTest`（30）
 - `ReaderProgressCodecTest`（27）、`CouiWorkCardLayoutTest`（26）、`DownloadQueueTest`（23）
 - `PagedFeedTest`（22）、`ReaderZoomLogicTest`（22）、`SessionListLoaderTest`（22）
-- `PagingBehaviorTest`（21）、`CouiFeedPolicyTest`（21）、`SessionCacheTest`（15）
+- `PagingBehaviorTest`（21）、`CouiFeedPolicyTest`（21）、`SessionCacheTest`（16）
 
 ### 6.4 核心边界测试清单
 
