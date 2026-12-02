@@ -57,6 +57,7 @@ import com.jm3.app.miuix.ui.favorites.FAVORITE_TAG_NAME_LABEL
 import com.jm3.app.miuix.ui.favorites.favoriteDeleteFolderMessage
 import com.jm3.app.miuix.ui.favorites.favoriteDeleteTagMessage
 import com.jm3.app.miuix.ui.favorites.favoriteDetailFailure
+import com.jm3.app.miuix.ui.favorites.favoriteFolderDisplayName
 import com.jm3.app.miuix.ui.favorites.rememberFavoriteScaffoldState
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.list.ListLoadState
@@ -254,11 +255,14 @@ internal fun FavoritesScreen(
                                 val selectedIndex = folderOptions.indexOfFirst { it.id == state.folderId }
                                 OverlaySpinnerPreference(
                                     items = folderOptions.map { folder ->
-                                        DropdownItem(text = folder.name, selected = folder.id == state.folderId)
+                                        DropdownItem(
+                                            text = favoriteFolderDisplayName(folder.name),
+                                            selected = folder.id == state.folderId,
+                                        )
                                     },
                                     selectedIndex = selectedIndex.coerceAtLeast(0),
                                     title = "收藏夹",
-                                    summary = currentFolderName,
+                                    summary = favoriteFolderDisplayName(currentFolderName),
                                     showValue = false,
                                     onSelectedIndexChange = { index ->
                                         // 切夹即重建 loader：旧夹在途结果作废，新夹自动取第一页
@@ -490,11 +494,12 @@ internal fun FavoritesScreen(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = overlayMaxHeight(320.dp))) {
                         items(state.movableFolders, key = { it.id }) { folder ->
+                            val displayName = favoriteFolderDisplayName(folder.name)
                             Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 BasicComponent(
-                                    title = folder.name,
+                                    title = displayName,
                                     enabled = !moveOps.busy,
-                                    onClick = { state.moveToFolder(folder.id, folder.name) },
+                                    onClick = { state.moveToFolder(folder.id, displayName) },
                                 )
                             }
                         }

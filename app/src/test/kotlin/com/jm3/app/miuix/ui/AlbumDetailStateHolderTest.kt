@@ -689,4 +689,46 @@ class AlbumDetailStateHolderTest {
 
         testScope.cancel()
     }
+
+    @Test
+    fun pickFolder命中空白收藏夹名时回落兜底文案() = runTest {
+        val testScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val messages = mutableListOf<String>()
+        val holder = AlbumDetailStateHolder(
+            albumId = "123",
+            gateway = fakeGateway(
+                onFavorites = {
+                    FavoritePage(
+                        currentPage = 1,
+                        totalPages = 1,
+                        items = emptyList(),
+                        folders = linkedMapOf("0" to "   ", "1" to "  ", "2" to ""),
+                    )
+                },
+            ),
+            history = InMemoryHistoryRepository(),
+            scope = testScope,
+            showMessage = { messages.add(it) },
+            authCall = AuthCall(NoopGate, UnconfinedTestDispatcher(testScheduler)),
+            onOpenLogin = {},
+            engagement = AlbumEngagementStore(),
+        )
+
+        holder.openFolderSheet()
+        advanceUntilIdle()
+
+        holder.pickFolder("1")
+        advanceUntilIdle()
+        assertEquals("已收藏到「未命名收藏夹」", messages.lastOrNull())
+
+        holder.pickFolder("2")
+        advanceUntilIdle()
+        assertEquals("已收藏到「未命名收藏夹」", messages.lastOrNull())
+
+        holder.pickFolder("0")
+        advanceUntilIdle()
+        assertEquals("已收藏到「全部收藏」", messages.lastOrNull())
+
+        testScope.cancel()
+    }
 }

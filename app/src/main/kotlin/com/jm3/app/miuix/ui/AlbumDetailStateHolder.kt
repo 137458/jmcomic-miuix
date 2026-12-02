@@ -1,6 +1,10 @@
 package com.jm3.app.miuix.ui
 
 import com.jm3.app.miuix.ui.components.COMMENT_REPLY_MAX_LENGTH
+import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_DETAIL_NAME
+import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_ID
+import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_UNNAMED
+import com.jm3.app.miuix.ui.favorites.favoriteFolderDisplayName
 import com.jm3.app.miuix.ui.favorites.normalizeFavoriteFolders
 import com.jm3.core.history.HistoryRepository
 import com.jm3.core.AlbumDetailPort
@@ -316,7 +320,12 @@ internal class AlbumDetailStateHolder(
             }
             _uiState.update { it.copy(folderBusy = false) }
             if (outcome is SessionOutcome.Ok) {
-                val folderName = _uiState.value.folders[folderId] ?: "全部收藏"
+                val fallback = if (folderId == FAVORITE_FOLDER_ALL_ID.toString()) {
+                    FAVORITE_FOLDER_ALL_DETAIL_NAME
+                } else {
+                    FAVORITE_FOLDER_UNNAMED
+                }
+                val folderName = favoriteFolderDisplayName(_uiState.value.folders[folderId], fallback)
                 _uiState.update { it.copy(favorited = true, showFolderSheet = false) }
                 showMessage("已收藏到「$folderName」")
             } else {

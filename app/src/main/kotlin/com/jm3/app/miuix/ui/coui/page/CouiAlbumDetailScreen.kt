@@ -91,6 +91,8 @@ import com.jm3.app.miuix.ui.StringSetSaver
 import com.jm3.app.miuix.ui.albumHeroCover
 import com.jm3.app.miuix.ui.albumHeroHeader
 import com.jm3.app.miuix.ui.rememberSavedDialogDraft
+import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_DETAIL_NAME
+import com.jm3.app.miuix.ui.favorites.favoriteFolderDisplayName
 import com.jm3.app.miuix.ui.favorites.favoriteFolderOptions
 import com.jm3.app.miuix.ui.favorites.favoriteMovableFolders
 import com.jm3.app.miuix.ui.coui.component.CouiSectionTitleText
@@ -1337,14 +1339,17 @@ private fun CouiFolderDialog(
                 .fillMaxWidth()
                 .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 4.dp),
         ) {
-            val allLabel = folders["0"] ?: "全部收藏"
+            val allLabel = favoriteFolderDisplayName(folders["0"], FAVORITE_FOLDER_ALL_DETAIL_NAME)
             CouiDialogRow(
                 title = allLabel,
                 summary = "默认收藏夹",
                 onClick = { onPick("0") },
             )
             favoriteMovableFolders(favoriteFolderOptions(folders)).forEach { option ->
-                CouiDialogRow(title = option.name, onClick = { onPick(option.id.toString()) })
+                CouiDialogRow(
+                    title = favoriteFolderDisplayName(option.name),
+                    onClick = { onPick(option.id.toString()) },
+                )
             }
             if (favorited) {
                 CouiDialogRow(title = "取消收藏", danger = true, onClick = onCancelFavorite)

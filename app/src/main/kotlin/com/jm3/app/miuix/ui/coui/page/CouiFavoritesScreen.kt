@@ -88,6 +88,7 @@ import com.jm3.app.miuix.ui.favorites.FAVORITE_CREATE_CONFIRM
 import com.jm3.app.miuix.ui.favorites.FAVORITE_DELETE_CONFIRM
 import com.jm3.app.miuix.ui.favorites.FAVORITE_DELETE_FOLDER_TITLE
 import com.jm3.app.miuix.ui.favorites.FAVORITE_DELETE_TAG_TITLE
+import com.jm3.app.miuix.ui.favorites.favoriteFolderDisplayName
 import com.jm3.app.miuix.ui.favorites.FAVORITE_EDIT_CONFIRM
 import com.jm3.app.miuix.ui.favorites.FAVORITE_EDIT_FOLDER_TITLE
 import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_ID
@@ -437,7 +438,7 @@ internal fun CouiFavoritesScreen(
 
             val folderChoiceItems = folderOptions
                 .distinctBy { it.id }
-                .map { CouiSingleChoiceItem(value = it.id, text = it.name.ifBlank { "未命名收藏夹" }) }
+                .map { CouiSingleChoiceItem(value = it.id, text = favoriteFolderDisplayName(it.name)) }
             if (folderChoiceItems.isNotEmpty()) {
                 SingleChoiceDialog(
                     visible = folderPickerOpen,
@@ -553,7 +554,7 @@ internal fun CouiFavoritesScreen(
                     val moveChoiceItems = movableFolders.map { folder ->
                         CouiSingleChoiceItem(
                             value = folder.id,
-                            text = folder.name.ifBlank { "未命名收藏夹" },
+                            text = favoriteFolderDisplayName(folder.name),
                             enabled = !moveOps.busy,
                         )
                     }

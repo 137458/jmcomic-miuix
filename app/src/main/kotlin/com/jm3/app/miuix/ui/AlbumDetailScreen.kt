@@ -68,6 +68,8 @@ import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.largeScreenTitleStyle
 import com.jm3.app.miuix.ui.components.pressScale
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
+import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_DETAIL_NAME
+import com.jm3.app.miuix.ui.favorites.favoriteFolderDisplayName
 import com.jm3.app.miuix.ui.favorites.favoriteFolderOptions
 import com.jm3.app.miuix.ui.favorites.favoriteMovableFolders
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
@@ -549,7 +551,7 @@ internal fun AlbumDetailScreen(
                     ) {
                         // 水平内边距由抽屉自带，这里只补垂直间距，与下方按钮左右对齐
                         Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            val allLabel = uiState.folders["0"] ?: "全部收藏"
+                            val allLabel = favoriteFolderDisplayName(uiState.folders["0"], FAVORITE_FOLDER_ALL_DETAIL_NAME)
                             BasicComponent(
                                 title = allLabel,
                                 summary = "默认收藏夹",
@@ -557,7 +559,7 @@ internal fun AlbumDetailScreen(
                             )
                             favoriteMovableFolders(favoriteFolderOptions(uiState.folders)).forEach { option ->
                                 BasicComponent(
-                                    title = option.name,
+                                    title = favoriteFolderDisplayName(option.name),
                                     onClick = { stateHolder.pickFolder(option.id.toString()) },
                                 )
                             }

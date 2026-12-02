@@ -52,6 +52,8 @@ internal val FAVORITE_TAB_TITLES: List<String> = listOf("收藏夹", "标签收�
 
 internal const val FAVORITE_FOLDER_ALL_ID = 0
 internal const val FAVORITE_FOLDER_ALL_NAME = "全部"
+internal const val FAVORITE_FOLDER_ALL_DETAIL_NAME = "全部收藏"
+internal const val FAVORITE_FOLDER_UNNAMED = "未命名收藏夹"
 
 /** 收藏夹名与标签名共用同一个字数上限（两皮肤都在输入框里 take(20)）。 */
 internal const val FAVORITE_NAME_LIMIT = 20
@@ -141,12 +143,17 @@ internal fun favoritePageSliceKeepingPageCount(next: FavoritePage): PageSlice<Se
 
 internal data class FavoriteFolderOption(val id: Int, val name: String)
 
-/** 名册 → 下拉项：首项固定「全部」，其余按 id 升序，解析不出 id 的脏键丢弃。 */
+/** 收藏夹展示名：空白或缺失时回落兜底文案，防止弹窗与提示出现空括号。 */
+internal fun favoriteFolderDisplayName(
+    name: String?,
+    fallback: String = FAVORITE_FOLDER_UNNAMED,
+): String = name?.takeIf { it.isNotBlank() } ?: fallback
+
+/** 名册 → 下拉项：首项固定「全部」，其余按正整数 id 升序，解析不出正整数 id 的脏键（含负数与 0）丢弃。 */
 internal fun favoriteFolderOptions(folders: Map<String, String>): List<FavoriteFolderOption> = buildList {
     add(FavoriteFolderOption(FAVORITE_FOLDER_ALL_ID, FAVORITE_FOLDER_ALL_NAME))
     folders.entries
-        .mapNotNull { (key, name) -> key.toIntOrNull()?.let { FavoriteFolderOption(it, name) } }
-        .filter { it.id != FAVORITE_FOLDER_ALL_ID }
+        .mapNotNull { (key, name) -> key.toIntOrNull()?.takeIf { it > FAVORITE_FOLDER_ALL_ID }?.let { FavoriteFolderOption(it, name) } }
         .sortedBy { it.id }
         .distinctBy { it.id }
         .forEach { add(it) }
@@ -159,12 +166,11 @@ internal fun favoriteCurrentFolderName(options: List<FavoriteFolderOption>, fold
 internal fun favoriteMovableFolders(options: List<FavoriteFolderOption>): List<FavoriteFolderOption> =
     options.filter { it.id != FAVORITE_FOLDER_ALL_ID }
 
-/** 将收藏夹名册按数字 id 归一化并去重保序（保留 `"0"` 默认项，排除 `"00"` 与非数字脏键）。 */
+/** 将收藏夹名册按正整数 id 升序归一化并去重（仅保留精确 `"0"` 默认项，排除 `"00"`、负数与非数字脏键）。 */
 internal fun normalizeFavoriteFolders(folders: Map<String, String>): Map<String, String> {
     if (folders.isEmpty()) return emptyMap()
     val result = linkedMapOf<String, String>()
     val allLabel = folders[FAVORITE_FOLDER_ALL_ID.toString()]
-        ?: folders.entries.firstOrNull { it.key.toIntOrNull() == FAVORITE_FOLDER_ALL_ID }?.value
     if (allLabel != null) {
         result[FAVORITE_FOLDER_ALL_ID.toString()] = allLabel
     }

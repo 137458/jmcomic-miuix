@@ -531,4 +531,55 @@ class FavoriteScaffoldTest {
         )
         assertEquals(emptyMap(), normalizeFavoriteFolders(emptyMap()))
     }
+
+    @Test
+    fun `favoriteFolderOptions 过滤负整数脏键并按正整数 id 升序`() {
+        val options = favoriteFolderOptions(
+            linkedMapOf(
+                "-5" to "负五",
+                "-1" to "负一",
+                "0" to "服务端全部",
+                "00" to "脏零",
+                "3" to "科幻",
+                "1" to "推理",
+            ),
+        )
+        assertEquals(
+            listOf(
+                FavoriteFolderOption(FAVORITE_FOLDER_ALL_ID, FAVORITE_FOLDER_ALL_NAME),
+                FavoriteFolderOption(1, "推理"),
+                FavoriteFolderOption(3, "科幻"),
+            ),
+            options,
+        )
+    }
+
+    @Test
+    fun `normalizeFavoriteFolders 在仅含00缺0时不归并为0且过滤负整数键`() {
+        val normalized = normalizeFavoriteFolders(
+            linkedMapOf(
+                "00" to "脏零",
+                "-1" to "负夹",
+                "-0" to "负零",
+                "02" to "次选",
+                "01" to "首选",
+            ),
+        )
+        assertEquals(
+            linkedMapOf(
+                "1" to "首选",
+                "2" to "次选",
+            ),
+            normalized,
+        )
+    }
+
+    @Test
+    fun `favoriteFolderDisplayName 对空白或空值回落兜底文案`() {
+        assertEquals("科幻", favoriteFolderDisplayName("科幻"))
+        assertEquals(FAVORITE_FOLDER_UNNAMED, favoriteFolderDisplayName(""))
+        assertEquals(FAVORITE_FOLDER_UNNAMED, favoriteFolderDisplayName("   "))
+        assertEquals(FAVORITE_FOLDER_ALL_DETAIL_NAME, favoriteFolderDisplayName(" ", FAVORITE_FOLDER_ALL_DETAIL_NAME))
+        assertEquals(FAVORITE_FOLDER_ALL_DETAIL_NAME, favoriteFolderDisplayName(null, FAVORITE_FOLDER_ALL_DETAIL_NAME))
+    }
 }
