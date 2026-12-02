@@ -11,6 +11,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * 一份列表的加载状态：首页发现流、首页搜索结果、浏览页结果共用同一套三态。
@@ -257,6 +258,6 @@ internal class SessionCache : ListStateCache<SearchResult> {
 
     /** 标记云端观看记录已更新，唤醒激活态云端记录页按需刷新。 */
     fun markWatchHistoryUpdated() {
-        _watchHistoryVersion.value += 1L
+        _watchHistoryVersion.update { it + 1L }
     }
 }

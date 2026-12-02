@@ -295,4 +295,23 @@ class SessionCacheTest {
         cache.clear()
         assertEquals(2L, cache.watchHistoryVersion.value)
     }
+
+    @Test
+    fun `markWatchHistoryUpdated 多线程并发自增不丢计数`() {
+        val cache = SessionCache()
+        val threads = 8
+        val perThread = 5000
+        val startGate = java.util.concurrent.CountDownLatch(1)
+        val doneGate = java.util.concurrent.CountDownLatch(threads)
+        repeat(threads) {
+            Thread {
+                startGate.await()
+                repeat(perThread) { cache.markWatchHistoryUpdated() }
+                doneGate.countDown()
+            }.start()
+        }
+        startGate.countDown()
+        doneGate.await()
+        assertEquals((threads * perThread).toLong(), cache.watchHistoryVersion.value)
+    }
 }
