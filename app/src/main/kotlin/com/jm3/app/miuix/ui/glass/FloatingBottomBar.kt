@@ -365,7 +365,7 @@ fun FloatingBottomBar(
         // 悬浮档与贴底档均受外层最大宽度约束；悬浮档封顶 540dp 并居中，小屏贴紧设备安全边界，绝不超出屏幕
         modifier = modifier.then(
             if (tokens.floating) {
-                Modifier.fillMaxWidth().widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                Modifier.widthIn(max = FLOATING_BAR_MAX_WIDTH).fillMaxWidth()
             } else {
                 Modifier.fillMaxWidth()
             },
@@ -465,9 +465,10 @@ fun IosLiquidGlassNavigationBar(
         contentAlignment = Alignment.BottomCenter,
     ) {
         // 悬浮档按内容收紧，大屏封顶 540dp 后水平居中；贴底档横向撑满。
+        // widthIn 必须在 fillMaxWidth 之前：先设定上限再撑满该上限，否则 minWidth 会把 widthIn(max) 夹失效。
         Box(
             modifier = if (tokens.floating) {
-                Modifier.fillMaxWidth().widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                Modifier.widthIn(max = FLOATING_BAR_MAX_WIDTH).fillMaxWidth()
             } else {
                 Modifier.fillMaxWidth()
             },

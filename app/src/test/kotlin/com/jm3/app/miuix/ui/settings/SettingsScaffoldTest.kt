@@ -255,10 +255,19 @@ class SettingsScaffoldTest {
             callEvents += "domainLatency"
             return latencyHandler()
         }
+        val selectedSizes = mutableListOf<BottomBarSize>()
+        val selectedForms = mutableListOf<BottomBarForm>()
+        val selectedNavigations = mutableListOf<WideScreenNavigation>()
         override fun selectPaginationMode(mode: PaginationMode) = Unit
-        override fun selectBottomBarSize(size: BottomBarSize) = Unit
-        override fun selectBottomBarForm(form: BottomBarForm) = Unit
-        override fun selectWideScreenNavigation(navigation: WideScreenNavigation) = Unit
+        override fun selectBottomBarSize(size: BottomBarSize) {
+            selectedSizes += size
+        }
+        override fun selectBottomBarForm(form: BottomBarForm) {
+            selectedForms += form
+        }
+        override fun selectWideScreenNavigation(navigation: WideScreenNavigation) {
+            selectedNavigations += navigation
+        }
         override suspend fun clearHistory() = Unit
         override suspend fun clearDownloads() = Unit
         override suspend fun showSnackbar(message: String) {
@@ -710,5 +719,91 @@ class SettingsScaffoldTest {
         assertEquals(2, warnings.size)
         assertTrue(warnings.any { it.contains("回滚域名列表") })
         assertTrue(warnings.any { it.contains("回滚热网关") })
+    }
+
+    @Test
+    fun `平板处于侧栏时选择底栏形态会联动切回底栏`() = runTest {
+        val port = FakeSettingsPort(this)
+        val state = newState(this, port)
+
+        state.applyBottomBarForm(BottomBarForm.FLOATING, switchToBottomBar = true)
+        state.applyBottomBarForm(BottomBarForm.DOCKED, switchToBottomBar = true)
+
+        assertEquals(listOf(BottomBarForm.FLOATING, BottomBarForm.DOCKED), port.selectedForms)
+        assertEquals(
+            listOf(WideScreenNavigation.BOTTOM_BAR, WideScreenNavigation.BOTTOM_BAR),
+            port.selectedNavigations,
+        )
+    }
+
+    @Test
+    fun `非侧栏状态选择底栏形态与尺寸不会改写宽屏导航`() = runTest {
+        val port = FakeSettingsPort(this)
+        val state = newState(this, port)
+
+        state.applyBottomBarForm(BottomBarForm.DOCKED, switchToBottomBar = false)
+        state.applyBottomBarSize(BottomBarSize.GENEROUS, switchToBottomBar = false)
+
+        assertEquals(listOf(BottomBarForm.DOCKED), port.selectedForms)
+        assertEquals(listOf(BottomBarSize.GENEROUS), port.selectedSizes)
+        assertTrue(port.selectedNavigations.isEmpty())
+    }
+
+    @Test
+    fun `平板处于侧栏时调整底栏尺寸也会联动切回底栏`() = runTest {
+        val port = FakeSettingsPort(this)
+        val state = newState(this, port)
+
+        state.applyBottomBarSize(BottomBarSize.STANDARD, switchToBottomBar = true)
+
+        assertEquals(listOf(BottomBarSize.STANDARD), port.selectedSizes)
+        assertEquals(listOf(WideScreenNavigation.BOTTOM_BAR), port.selectedNavigations)
+    }
+
+    @Test
+    fun `resolveSettingsLayout 在平板侧栏态标出 usingRail 并更新底栏说明文案`() {
+        val tabletRail = resolveSettingsLayout(
+            paginationMode = PaginationMode.INFINITE,
+            bottomBarSize = null,
+            bottomBarForm = null,
+            wideScreenNavigation = null,
+            widthDp = 800,
+            heightDp = 1200,
+        )
+        assertTrue(tabletRail.showWideScreenNavigation)
+        assertTrue(tabletRail.usingRail)
+        assertTrue(
+            bottomBarFormSummary(tabletRail.bottomBarForm, usingRail = tabletRail.usingRail)
+                .contains("侧栏"),
+        )
+        assertTrue(
+            bottomBarSizeSummary(
+                sizeOption = tabletRail.bottomBarSizeOption,
+                effectiveSize = tabletRail.bottomBarSize,
+                usingRail = tabletRail.usingRail,
+            ).contains("侧栏"),
+        )
+
+        val tabletBottomBar = resolveSettingsLayout(
+            paginationMode = PaginationMode.INFINITE,
+            bottomBarSize = null,
+            bottomBarForm = BottomBarForm.FLOATING,
+            wideScreenNavigation = WideScreenNavigation.BOTTOM_BAR,
+            widthDp = 800,
+            heightDp = 1200,
+        )
+        assertFalse(tabletBottomBar.usingRail)
+        assertEquals(
+            "圆角胶囊，与屏幕底边留出悬浮间隙",
+            bottomBarFormSummary(tabletBottomBar.bottomBarForm, usingRail = tabletBottomBar.usingRail),
+        )
+        assertEquals(
+            "普通：按设备自适应，手机用标准高度、平板用偏大高度（当前设备按偏大显示）",
+            bottomBarSizeSummary(
+                sizeOption = tabletBottomBar.bottomBarSizeOption,
+                effectiveSize = tabletBottomBar.bottomBarSize,
+                usingRail = tabletBottomBar.usingRail,
+            ),
+        )
     }
 }

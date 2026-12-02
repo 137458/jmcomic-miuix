@@ -241,11 +241,14 @@ internal fun CouiSettingsScreen(
                         Divider()
                         CouiChoiceItem(
                             title = SettingsSections.bottomBarFormTitle,
-                            summary = bottomBarFormSummary(layout.bottomBarForm),
+                            summary = bottomBarFormSummary(layout.bottomBarForm, usingRail = layout.usingRail),
                             value = layout.bottomBarForm.label,
                             options = SettingsSections.bottomBarForm,
                             current = layout.bottomBarForm,
-                            onSelect = scaffold::applyBottomBarForm,
+                            allowReselect = layout.usingRail,
+                            onSelect = { form ->
+                                scaffold.applyBottomBarForm(form, switchToBottomBar = layout.usingRail)
+                            },
                         )
                         if (layout.showWideScreenNavigation) {
                             Divider()
@@ -728,6 +731,7 @@ private fun <T> CouiChoiceItem(
     value: String,
     options: SettingsOptions<T>,
     current: T,
+    allowReselect: Boolean = false,
     onSelect: (T) -> Unit,
 ) {
     val anchor = rememberCouiMenuAnchor()
@@ -766,8 +770,8 @@ private fun <T> CouiChoiceItem(
             },
             onItemClick = { item ->
                 expanded = false
-                // 与原有弹窗一致：选中项重复点不重复写盘
-                if (item.value != current) onSelect(item.value)
+                // 与原有弹窗一致：选中项重复点不重复写盘；侧栏态重选底栏形态以切回底栏时例外
+                if (allowReselect || item.value != current) onSelect(item.value)
             },
         )
     }

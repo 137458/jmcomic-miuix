@@ -31,6 +31,7 @@ import com.jm3.app.miuix.ui.settings.SETTINGS_OPEN_SOURCE_SUMMARY
 import com.jm3.app.miuix.ui.settings.SettingsClearTarget
 import com.jm3.app.miuix.ui.settings.SettingsSections
 import com.jm3.app.miuix.ui.settings.bottomBarFormSummary
+import com.jm3.app.miuix.ui.settings.bottomBarSizeSummary
 import com.jm3.app.miuix.ui.settings.paginationModeSummary
 import com.jm3.app.miuix.ui.settings.rememberSettingsLayout
 import com.jm3.app.miuix.ui.settings.rememberSettingsScaffoldState
@@ -171,12 +172,11 @@ internal fun SettingsScreen(
                 )
                 OverlaySpinnerPreference(
                     title = "底栏尺寸",
-                    summary = if (layout.bottomBarSizeOption == BottomBarSize.GENEROUS) {
-                        "偏大：所有设备都使用更高的底栏，图标与标签同步放大"
-                    } else {
-                        "普通：按设备自适应，手机用标准高度、平板用偏大高度" +
-                            "（当前设备按${if (layout.bottomBarSize == BottomBarSize.GENEROUS) "偏大" else "标准"}显示）"
-                    },
+                    summary = bottomBarSizeSummary(
+                        sizeOption = layout.bottomBarSizeOption,
+                        effectiveSize = layout.bottomBarSize,
+                        usingRail = layout.usingRail,
+                    ),
                     items = BottomBarSize.entries.mapIndexed { index, size ->
                         DropdownItem(
                             text = if (size == BottomBarSize.STANDARD) "普通（自适应）" else size.label,
@@ -186,19 +186,23 @@ internal fun SettingsScreen(
                     selectedIndex = BottomBarSize.entries.indexOf(layout.bottomBarSizeOption),
                     showValue = false,
                     onSelectedIndexChange = { index ->
-                        BottomBarSize.entries.getOrNull(index)?.let { scaffold.applyBottomBarSize(it) }
+                        BottomBarSize.entries.getOrNull(index)?.let {
+                            scaffold.applyBottomBarSize(it, switchToBottomBar = layout.usingRail)
+                        }
                     },
                 )
                 OverlaySpinnerPreference(
                     title = SettingsSections.bottomBarFormTitle,
-                    summary = bottomBarFormSummary(layout.bottomBarForm),
+                    summary = bottomBarFormSummary(layout.bottomBarForm, usingRail = layout.usingRail),
                     items = SettingsSections.bottomBarForm.items.map { option ->
                         DropdownItem(text = option.label, selected = option.value == layout.bottomBarForm)
                     },
                     selectedIndex = SettingsSections.bottomBarForm.indexOf(layout.bottomBarForm),
                     showValue = false,
                     onSelectedIndexChange = { index ->
-                        SettingsSections.bottomBarForm.valueAt(index)?.let { scaffold.applyBottomBarForm(it) }
+                        SettingsSections.bottomBarForm.valueAt(index)?.let {
+                            scaffold.applyBottomBarForm(it, switchToBottomBar = layout.usingRail)
+                        }
                     },
                 )
                 if (layout.showWideScreenNavigation) {

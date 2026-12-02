@@ -118,7 +118,7 @@ internal fun MainScreen(
             val widthDp = maxWidth.toLayoutDpInt()
             val heightDp = maxHeight.toLayoutDpInt()
             // 宽屏导航偏好与底栏 token 同源：600dp 以下设置项不可见，布局一律按底栏渲染；
-            // 大屏未设置时默认底栏，用户显式选侧栏才切成 NavigationRail。
+            // 宽高都达 600dp 时未设置默认侧栏，矮横屏或用户显式选底栏时回落底栏。
             val barLayout = remember(
                 deps.wideScreenNavigation,
                 deps.bottomBarSize,

@@ -167,10 +167,29 @@ internal fun paginationModeSummary(mode: PaginationMode): String = when (mode) {
     PaginationMode.CLICK -> "列表底部显示上一页/下一页"
 }
 
-internal fun bottomBarFormSummary(form: BottomBarForm): String = when (form) {
-    BottomBarForm.FLOATING -> "圆角胶囊，与屏幕底边留出悬浮间隙"
-    BottomBarForm.DOCKED -> "贴底通栏，紧接导航栏上方并撑满宽度"
-}
+internal fun bottomBarFormSummary(form: BottomBarForm, usingRail: Boolean = false): String =
+    if (usingRail) {
+        "当前正使用侧栏（预设：${form.label}）；选择后将切回底栏"
+    } else {
+        when (form) {
+            BottomBarForm.FLOATING -> "圆角胶囊，与屏幕底边留出悬浮间隙"
+            BottomBarForm.DOCKED -> "贴底通栏，紧接导航栏上方并撑满宽度"
+        }
+    }
+
+internal fun bottomBarSizeSummary(
+    sizeOption: BottomBarSize,
+    effectiveSize: BottomBarSize,
+    usingRail: Boolean = false,
+): String =
+    if (usingRail) {
+        "当前正使用侧栏；选择后将切回底栏"
+    } else if (sizeOption == BottomBarSize.GENEROUS) {
+        "偏大：所有设备都使用更高的底栏，图标与标签同步放大"
+    } else {
+        "普通：按设备自适应，手机用标准高度、平板用偏大高度" +
+            "（当前设备按${if (effectiveSize == BottomBarSize.GENEROUS) "偏大" else "标准"}显示）"
+    }
 
 internal fun wideScreenNavigationSummary(navigation: WideScreenNavigation): String = when (navigation) {
     WideScreenNavigation.BOTTOM_BAR -> "宽屏同样显示底栏，与手机保持同一套样式"
@@ -277,7 +296,10 @@ internal data class SettingsLayout(
     val wideScreenNavigation: WideScreenNavigation,
     val showWideScreenNavigation: Boolean,
     val readerSpreadAllowed: Boolean,
-)
+) {
+    /** 当前窗口实际是否正在展示侧栏。 */
+    val usingRail: Boolean get() = wideScreenNavigation == WideScreenNavigation.RAIL
+}
 
 /**
  * 由偏好值与窗口尺寸推导展示值。
@@ -743,9 +765,15 @@ internal class SettingsScaffoldState internal constructor(
             ?.let { port.selectPaginationMode(it.mode) }
     }
 
-    fun applyBottomBarSize(size: BottomBarSize) = port.selectBottomBarSize(size)
+    fun applyBottomBarSize(size: BottomBarSize, switchToBottomBar: Boolean = false) {
+        port.selectBottomBarSize(size)
+        if (switchToBottomBar) port.selectWideScreenNavigation(WideScreenNavigation.BOTTOM_BAR)
+    }
 
-    fun applyBottomBarForm(form: BottomBarForm) = port.selectBottomBarForm(form)
+    fun applyBottomBarForm(form: BottomBarForm, switchToBottomBar: Boolean = false) {
+        port.selectBottomBarForm(form)
+        if (switchToBottomBar) port.selectWideScreenNavigation(WideScreenNavigation.BOTTOM_BAR)
+    }
 
     fun applyWideScreenNavigation(navigation: WideScreenNavigation) = port.selectWideScreenNavigation(navigation)
 
