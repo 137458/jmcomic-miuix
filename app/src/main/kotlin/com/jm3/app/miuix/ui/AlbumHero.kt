@@ -62,6 +62,9 @@ private class HeroSourceRegistry<T> {
 
     fun get(albumId: String, sourceKey: Any): T? = entries[albumId]?.get(sourceKey)
 
+    fun lastEntry(albumId: String): Pair<Any, T>? =
+        entries[albumId]?.entries?.lastOrNull()?.let { it.key to it.value }
+
     operator fun contains(albumId: String): Boolean = albumId in entries
 
     fun removeIfMatches(
@@ -94,6 +97,13 @@ class AlbumHeroHost {
         val cleanTitle: String?,
     )
 
+    private data class CoverOriginSnapshot(
+        val sourceKey: Any?,
+        val rect: HeroRect,
+        val cornerDp: Float,
+        val url: String,
+    )
+
     private val coverRects = mutableStateMapOf<String, HeroRect>()
     private val headerRects = mutableStateMapOf<String, HeroRect>()
     private val coverCorners = mutableStateMapOf<String, Float>()
@@ -102,15 +112,14 @@ class AlbumHeroHost {
     private val headerRegistry = HeroSourceRegistry<Pair<HeroRect, Float>>()
     private val lastHeaderRects = mutableMapOf<String, HeroRect>()
     private val lastHeaderCorners = mutableMapOf<String, Float>()
-    private val lastCoverRects = mutableMapOf<String, HeroRect>()
-    private val lastCoverCorners = mutableMapOf<String, Float>()
-    private val lastCoverUrls = mutableMapOf<String, String>()
-    private val lastCoverSourceKeys = mutableMapOf<String, Any>()
+    private val coverOriginStacks = mutableMapOf<String, ArrayDeque<CoverOriginSnapshot>>()
     private val urls = mutableStateMapOf<String, String>()
     private val titles = mutableStateMapOf<String, String>()
     private var sequence = 0
     private val defaultSourceKey = Any()
     private var activeCoverSourceKey by mutableStateOf<Any?>(null)
+    private var pendingPopOriginFlightId: Int? = null
+    private var pendingPopOriginAlbumId: String? = null
 
     /**
      * 已经画出首帧的飞行 id。覆盖层拿到 Bitmap 之前两端封面必须留在原位：
@@ -346,14 +355,6 @@ class AlbumHeroHost {
         val resolvedUrl = (url ?: entry?.cleanUrl ?: urls[albumId])?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         urls[albumId] = resolvedUrl
         if (title != null) titles[albumId] = title
-        lastCoverRects[albumId] = from
-        lastCoverCorners[albumId] = fromCorner
-        lastCoverUrls[albumId] = resolvedUrl
-        if (sourceKey != null) {
-            lastCoverSourceKeys[albumId] = sourceKey
-        } else {
-            lastCoverSourceKeys.remove(albumId)
-        }
         val oldPending = state.pending
         overlayReadyFlightId = null
         headerReady.remove(albumId)
@@ -367,7 +368,21 @@ class AlbumHeroHost {
             cornerDp = fromCorner,
         )
         val started = state.pending != null && state.pending != oldPending
-        if (started) activeCoverSourceKey = sourceKey
+        if (started) {
+            val stack = coverOriginStacks.getOrPut(albumId) { ArrayDeque() }
+            if (oldPending != null && oldPending.albumId == albumId && stack.isNotEmpty()) {
+                stack.removeLast()
+            }
+            stack.addLast(
+                CoverOriginSnapshot(
+                    sourceKey = sourceKey,
+                    rect = from,
+                    cornerDp = fromCorner,
+                    url = resolvedUrl,
+                ),
+            )
+            activeCoverSourceKey = sourceKey
+        }
         return started
     }
 
@@ -395,11 +410,14 @@ class AlbumHeroHost {
     fun startBackward(albumId: String): Boolean {
         val hRect = headerRects[albumId] ?: lastHeaderRects[albumId]
         val hCorner = headerCorners[albumId] ?: lastHeaderCorners[albumId] ?: 0f
-        val targetKey = lastCoverSourceKeys[albumId]
+        val snapshot = coverOriginStacks[albumId]?.lastOrNull()
+        val targetKey = snapshot?.sourceKey
         val targetEntry = targetKey?.let { coverRegistry.get(albumId, it) }
-        val cRect = targetEntry?.rect ?: coverRects[albumId] ?: lastCoverRects[albumId]
-        val cCorner = targetEntry?.cornerDp ?: coverCorners[albumId] ?: lastCoverCorners[albumId] ?: 0f
-        val cUrl = targetEntry?.cleanUrl ?: urls[albumId] ?: lastCoverUrls[albumId]
+        val fallbackEntry = if (targetEntry == null) coverRegistry.lastEntry(albumId) else null
+        val cRect = targetEntry?.rect ?: fallbackEntry?.second?.rect ?: coverRects[albumId] ?: snapshot?.rect
+        val cCorner = targetEntry?.cornerDp ?: fallbackEntry?.second?.cornerDp ?: coverCorners[albumId] ?: snapshot?.cornerDp ?: 0f
+        val cUrl = targetEntry?.cleanUrl ?: fallbackEntry?.second?.cleanUrl ?: urls[albumId] ?: snapshot?.url
+        val resolvedSourceKey = if (targetEntry != null) targetKey else fallbackEntry?.first
         val id = ++sequence
         overlayReadyFlightId = null
         state = state.startBackward(
@@ -414,7 +432,9 @@ class AlbumHeroHost {
         if (state.flight?.id == id) {
             backwardFlightId = id
             backwardProgress = 0f
-            activeCoverSourceKey = if (targetEntry != null) targetKey else null
+            activeCoverSourceKey = resolvedSourceKey
+            pendingPopOriginFlightId = id
+            pendingPopOriginAlbumId = albumId
         }
         return state.flight != null
     }
@@ -427,6 +447,21 @@ class AlbumHeroHost {
             backwardFlightId = null
             backwardProgress = 0f
         }
+        if (pendingPopOriginFlightId == id) {
+            val poppedAlbumId = pendingPopOriginAlbumId
+            pendingPopOriginFlightId = null
+            pendingPopOriginAlbumId = null
+            if (poppedAlbumId != null) {
+                val stack = coverOriginStacks[poppedAlbumId]
+                stack?.removeLastOrNull()
+                if (stack.isNullOrEmpty()) {
+                    coverOriginStacks.remove(poppedAlbumId)
+                } else {
+                    // 外层仍有同作品详情在栈上：归还 origin，保证继续退栈时仍能飞回外层卡片
+                    state = state.restoreOrigin(poppedAlbumId)
+                }
+            }
+        }
         if (state.flight == null && state.pending == null) {
             activeCoverSourceKey = null
         }
@@ -435,6 +470,10 @@ class AlbumHeroHost {
     /** 反向飞行被取消、回弹回静息后由详情页调用：放回 origin，保证下一次返回仍能起飞。 */
     fun restoreOrigin(albumId: String) {
         state = state.restoreOrigin(albumId)
+        if (pendingPopOriginAlbumId == albumId) {
+            pendingPopOriginFlightId = null
+            pendingPopOriginAlbumId = null
+        }
     }
 
     /** 详情页彻底离场后清理不再受 tracking 的几何与封面快照。 */
@@ -444,10 +483,7 @@ class AlbumHeroHost {
 
     private fun clearUnusedBackup(albumId: String) {
         if (albumId in state.heroOrigins || albumId in headerRegistry) return
-        lastCoverRects.remove(albumId)
-        lastCoverCorners.remove(albumId)
-        lastCoverUrls.remove(albumId)
-        lastCoverSourceKeys.remove(albumId)
+        coverOriginStacks.remove(albumId)
         lastHeaderRects.remove(albumId)
         lastHeaderCorners.remove(albumId)
     }
@@ -689,7 +725,8 @@ fun Modifier.albumHeroCover(
             host.rememberAlbum(albumId, title, url)
         }
     }
-    val resolvedKey = sourceKey ?: remember { Any() }
+    val fallbackKey = remember { Any() }
+    val resolvedKey = sourceKey ?: fallbackKey
     val registered = remember(host, albumId, resolvedKey) { mutableStateOf<HeroRect?>(null) }
     DisposableEffect(host, albumId, resolvedKey) {
         onDispose { host.unregisterCover(albumId, resolvedKey, registered.value) }

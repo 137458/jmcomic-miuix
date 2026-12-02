@@ -702,4 +702,77 @@ class AlbumHeroHostTest {
         assertNull(host.pending)
         assertFalse(host.isCoverHidden(albumId, sourceA))
     }
+
+    @Test
+    fun `原起飞卡片销毁后降级飞向同屏另一张存活卡片时仅隐藏落点卡片不误隐其余卡片`() {
+        val host = AlbumHeroHost()
+        val rectA = HeroRect(left = 10f, top = 20f, width = 60f, height = 80f)
+        val rectB = HeroRect(left = 100f, top = 20f, width = 60f, height = 80f)
+        val rectC = HeroRect(left = 190f, top = 20f, width = 60f, height = 80f)
+        val sourceA = Any()
+        val sourceB = Any()
+        val sourceC = Any()
+
+        host.registerCover(albumId, sourceKey = sourceA, url = coverUrl, rect = rectA, cornerDp = cardCorner)
+        host.registerCover(albumId, sourceKey = sourceB, url = coverUrl, rect = rectB, cornerDp = cardCorner)
+        host.registerCover(albumId, sourceKey = sourceC, url = coverUrl, rect = rectC, cornerDp = cardCorner)
+        assertTrue(host.startForward(albumId, coverUrl, cardCorner, sourceKey = sourceA))
+        host.registerHeader(albumId, coverUrl, headerRect, cardCorner)
+        assertTrue(host.resolvePending())
+        host.finishFlight(assertNotNull(host.flight).id)
+
+        // 原起飞卡 A 滑出销毁，但同屏仍有 B 与 C 两张同作品卡片存活
+        host.unregisterCover(albumId, sourceKey = sourceA, rect = rectA)
+        assertTrue(host.startBackward(albumId))
+        val backwardFlight = assertNotNull(host.flight)
+        assertEquals(rectC, backwardFlight.to)
+        host.markOverlayReady(backwardFlight.id)
+        host.setBackwardProgress(backwardFlight.id, 0.5f)
+        assertTrue(host.isCoverHidden(albumId, sourceC))
+        assertFalse(host.isCoverHidden(albumId, sourceB), "降级落点为 C 时不得同时隐藏同屏卡片 B")
+    }
+
+    @Test
+    fun `嵌套同作品详情退栈时内层不覆写外层起飞源键与落点`() {
+        val host = AlbumHeroHost()
+        val rectOuter = HeroRect(left = 10f, top = 20f, width = 60f, height = 80f)
+        val rectInner = HeroRect(left = 120f, top = 240f, width = 70f, height = 96f)
+        val outerHeader = HeroRect(left = 20f, top = 40f, width = 120f, height = 160f)
+        val innerHeader = HeroRect(left = 30f, top = 50f, width = 120f, height = 160f)
+        val sourceOuter = Any()
+        val sourceInner = Any()
+
+        host.registerCover(albumId, sourceKey = sourceOuter, url = coverUrl, rect = rectOuter, cornerDp = cardCorner)
+        assertTrue(host.startForward(albumId, coverUrl, cardCorner, sourceKey = sourceOuter))
+        host.registerHeader(albumId, sourceKey = "outerDetail", url = coverUrl, rect = outerHeader, cornerDp = cardCorner)
+        assertTrue(host.resolvePending())
+        host.finishFlight(assertNotNull(host.flight).id)
+
+        // 从外层详情里的同作品卡片嵌套进入第二层详情
+        host.registerCover(albumId, sourceKey = sourceInner, url = coverUrl, rect = rectInner, cornerDp = 12f)
+        assertTrue(host.startForward(albumId, coverUrl, 12f, sourceKey = sourceInner))
+        host.registerHeader(albumId, sourceKey = "innerDetail", url = coverUrl, rect = innerHeader, cornerDp = cardCorner)
+        assertTrue(host.resolvePending())
+        host.finishFlight(assertNotNull(host.flight).id)
+
+        // 先退内层详情：应精准飞回 sourceInner，不隐藏 sourceOuter
+        assertTrue(host.startBackward(albumId))
+        val innerBack = assertNotNull(host.flight)
+        assertEquals(rectInner, innerBack.to)
+        host.markOverlayReady(innerBack.id)
+        host.setBackwardProgress(innerBack.id, 0.5f)
+        assertTrue(host.isCoverHidden(albumId, sourceInner))
+        assertFalse(host.isCoverHidden(albumId, sourceOuter))
+        host.finishFlight(innerBack.id)
+        host.unregisterHeader(albumId, sourceKey = "innerDetail", rect = innerHeader)
+        host.unregisterCover(albumId, sourceKey = sourceInner, rect = rectInner)
+
+        // 再退外层详情：外层起飞源键 sourceOuter 应完好保留，精准飞回 rectOuter
+        assertTrue(host.startBackward(albumId))
+        val outerBack = assertNotNull(host.flight)
+        assertEquals(rectOuter, outerBack.to)
+        host.markOverlayReady(outerBack.id)
+        host.setBackwardProgress(outerBack.id, 0.5f)
+        assertTrue(host.isCoverHidden(albumId, sourceOuter))
+    }
 }
