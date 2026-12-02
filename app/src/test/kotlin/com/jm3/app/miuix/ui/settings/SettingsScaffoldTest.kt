@@ -401,4 +401,123 @@ class SettingsScaffoldTest {
         assertTrue(port.snackbars.last().startsWith("切换线路失败"))
         assertFalse(state.applying.value)
     }
+
+    @Test
+    fun `selectLine 写盘失败时回滚已切换的热网关并保持旧选定线路`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("custom.example"))
+        base.settings.setSelectedApiDomain("custom.example")
+        val applyHistory = mutableListOf<Pair<List<String>, String?>>()
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) {
+                applyHistory += apiDomains to selectedDomain
+                base.applyDomains(apiDomains, selectedDomain)
+            }
+
+            override suspend fun setSelectedApiDomain(domain: String?) {
+                if (domain == "node2.example") throw IllegalStateException("写盘失败")
+                base.setSelectedApiDomain(domain)
+            }
+        }
+        val state = newState(this, port)
+        state.enter()
+        advanceUntilIdle()
+        applyHistory.clear()
+
+        state.selectLine("node2.example")
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf<Pair<List<String>, String?>>(
+                listOf("custom.example") to "node2.example",
+                listOf("custom.example") to "custom.example",
+            ),
+            applyHistory,
+        )
+        assertEquals("custom.example", base.settings.selectedApiDomain())
+        assertEquals("custom.example", state.selectedDomain.value)
+        assertEquals("custom.example", base.used)
+        assertTrue(base.snackbars.last().startsWith("切换线路失败"))
+        assertFalse(state.applying.value)
+    }
+
+    @Test
+    fun `saveCustomDomains 在保存域名列表写盘失败时回滚热网关`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("keep.example"))
+        base.settings.setSelectedApiDomain("keep.example")
+        val applyHistory = mutableListOf<Pair<List<String>, String?>>()
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) {
+                applyHistory += apiDomains to selectedDomain
+                base.applyDomains(apiDomains, selectedDomain)
+            }
+
+            override suspend fun setApiDomains(domains: List<String>) {
+                throw IllegalStateException("保存列表写盘失败")
+            }
+        }
+        val state = newState(this, port)
+        state.enter()
+        advanceUntilIdle()
+        applyHistory.clear()
+
+        state.openCustomDomainsEditor()
+        state.domainsInput.value = "new.example"
+        state.saveCustomDomains()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf<Pair<List<String>, String?>>(
+                listOf("new.example") to null,
+                listOf("keep.example") to "keep.example",
+            ),
+            applyHistory,
+        )
+        assertEquals(listOf("keep.example"), base.settings.apiDomains())
+        assertEquals("keep.example", base.settings.selectedApiDomain())
+        assertEquals("keep.example", state.selectedDomain.value)
+        assertEquals("keep.example", base.used)
+        assertTrue(base.snackbars.last().startsWith("保存域名失败"))
+    }
+
+    @Test
+    fun `saveCustomDomains 在清理固定线路写盘失败时回滚已写入的域名列表与热网关`() = runTest {
+        val base = FakeSettingsPort(this)
+        base.settings.setApiDomains(listOf("keep.example"))
+        base.settings.setSelectedApiDomain("keep.example")
+        val applyHistory = mutableListOf<Pair<List<String>, String?>>()
+        val port = object : SettingsScaffoldPort by base {
+            override suspend fun applyDomains(apiDomains: List<String>, selectedDomain: String?) {
+                applyHistory += apiDomains to selectedDomain
+                base.applyDomains(apiDomains, selectedDomain)
+            }
+
+            override suspend fun setSelectedApiDomain(domain: String?) {
+                throw IllegalStateException("清空固定线路写盘失败")
+            }
+        }
+        val state = newState(this, port)
+        state.enter()
+        advanceUntilIdle()
+        applyHistory.clear()
+
+        state.openCustomDomainsEditor()
+        state.domainsInput.value = "new.example"
+        state.saveCustomDomains()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf<Pair<List<String>, String?>>(
+                listOf("new.example") to null,
+                listOf("keep.example") to "keep.example",
+            ),
+            applyHistory,
+        )
+        assertEquals(listOf("keep.example"), base.settings.apiDomains())
+        assertEquals("keep.example", base.settings.selectedApiDomain())
+        assertEquals("keep.example", state.selectedDomain.value)
+        assertEquals("keep.example", base.used)
+        assertTrue(base.snackbars.last().startsWith("保存域名失败"))
+    }
 }

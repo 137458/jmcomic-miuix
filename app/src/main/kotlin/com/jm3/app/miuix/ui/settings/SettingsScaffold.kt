@@ -36,6 +36,7 @@ import com.jm3.core.settings.PaginationMode
 import com.jm3.core.settings.ThemeMode
 import com.jm3.core.settings.UiSkin
 import com.jm3.core.settings.WideScreenNavigation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -597,6 +598,27 @@ internal class SettingsScaffoldState internal constructor(
     }
 
     /** 在弹窗内切换线路模式（null 为自动选择，非空为固定节点）。先切线生效再落盘，防止三方状态分裂。 */
+    private fun <T> runRouteMutation(
+        mutate: suspend () -> T,
+        onSuccess: suspend (T) -> Unit,
+        onFailure: suspend (Throwable) -> Unit,
+    ) {
+        if (applying.value) return
+        cancelActiveProbe()
+        applying.value = true
+        scope.launch {
+            val result = try {
+                port.appScope.async {
+                    runCatchingSuspending { mutate() }
+                }.await()
+            } finally {
+                applying.value = false
+            }
+            result.onSuccess { onSuccess(it) }.onFailure { onFailure(it) }
+        }
+    }
+
+    /** 切换线路：先切网关生效并校验 → 落盘；写盘失败时自动回滚热网关，避免三方状态分裂。 */
     fun selectLine(domain: String?) {
         if (applying.value) return
         val normalized = Domains.normalizeSingle(domain)
@@ -604,22 +626,21 @@ internal class SettingsScaffoldState internal constructor(
             fields.linePickerVisible.value = false
             return
         }
-        cancelActiveProbe()
-        applying.value = true
-        scope.launch {
-            val result = try {
-                port.appScope.async {
-                    runCatchingSuspending {
-                        val savedCustom = port.apiDomains()
-                        port.applyDomains(savedCustom, normalized)
-                        port.setSelectedApiDomain(normalized)
-                        port.selectedApiDomain()
-                    }
-                }.await()
-            } finally {
-                applying.value = false
-            }
-            result.onSuccess { appliedSelected ->
+        runRouteMutation(
+            mutate = {
+                val previousCustom = port.apiDomains()
+                val previousSelected = port.selectedApiDomain()
+                port.applyDomains(previousCustom, normalized)
+                try {
+                    port.setSelectedApiDomain(normalized)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    runCatchingSuspending { port.applyDomains(previousCustom, previousSelected) }
+                    throw error
+                }
+                port.selectedApiDomain()
+            },
+            onSuccess = { appliedSelected ->
                 fields.selectedDomain.value = appliedSelected
                 fields.linePickerVisible.value = false
                 diagnostics.value = diagnostics.value.copy(errorMessage = null)
@@ -627,15 +648,16 @@ internal class SettingsScaffoldState internal constructor(
                 port.showSnackbar(
                     if (appliedSelected == null) "已切换为自动选择线路" else "已固定线路：$appliedSelected",
                 )
-            }.onFailure { error ->
+            },
+            onFailure = { error ->
                 fields.selectedDomain.value = runCatchingSuspending { port.selectedApiDomain() }.getOrDefault(fields.selectedDomain.value)
                 refreshRouteSnapshot()
                 port.showSnackbar("切换线路失败：" + failureDetailRef.value(error))
-            }
-        }
+            },
+        )
     }
 
-    /** 保存自定义域名：校验非法输入 → 先切线重建网关 → 写盘，删除已固定自定义节点时同步退回自动选择。 */
+    /** 保存自定义域名：校验非法输入 → 先切线重建网关 → 写盘；写盘失败时回滚已写入配置与热网关。 */
     fun saveCustomDomains() {
         if (applying.value) return
         val rawLines = domainsInput.value.split("\n")
@@ -644,38 +666,39 @@ internal class SettingsScaffoldState internal constructor(
             scope.launch { port.showSnackbar("存在无效域名，请检查格式后重试") }
             return
         }
-        cancelActiveProbe()
-        applying.value = true
-        scope.launch {
-            val result = try {
-                port.appScope.async {
-                    runCatchingSuspending {
-                        val previousCustom = port.apiDomains()
-                        val previousSelected = port.selectedApiDomain()
-                        val applied = Domains.normalize(rawLines)
-                        val nextSelected = if (
-                            previousSelected != null &&
-                            previousSelected in previousCustom &&
-                            previousSelected !in applied
-                        ) {
-                            null
-                        } else {
-                            previousSelected
-                        }
-                        port.applyDomains(applied, nextSelected)
-                        port.setApiDomains(applied)
-                        if (nextSelected != previousSelected) {
-                            port.setSelectedApiDomain(nextSelected)
-                        }
-                        val persistedDomains = port.apiDomains()
-                        val persistedSelected = port.selectedApiDomain()
-                        persistedDomains to persistedSelected
+        runRouteMutation(
+            mutate = {
+                val previousCustom = port.apiDomains()
+                val previousSelected = port.selectedApiDomain()
+                val applied = Domains.normalize(rawLines)
+                val nextSelected = if (
+                    previousSelected != null &&
+                    previousSelected in previousCustom &&
+                    previousSelected !in applied
+                ) {
+                    null
+                } else {
+                    previousSelected
+                }
+                port.applyDomains(applied, nextSelected)
+                var persistedDomains = false
+                try {
+                    port.setApiDomains(applied)
+                    persistedDomains = true
+                    if (nextSelected != previousSelected) {
+                        port.setSelectedApiDomain(nextSelected)
                     }
-                }.await()
-            } finally {
-                applying.value = false
-            }
-            result.onSuccess { (applied, appliedSelected) ->
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    if (persistedDomains) {
+                        runCatchingSuspending { port.setApiDomains(previousCustom) }
+                    }
+                    runCatchingSuspending { port.applyDomains(previousCustom, previousSelected) }
+                    throw error
+                }
+                port.apiDomains() to port.selectedApiDomain()
+            },
+            onSuccess = { (applied, appliedSelected) ->
                 fields.customDomainsText.value = Domains.encode(applied)
                 fields.selectedDomain.value = appliedSelected
                 // 归一后的结果回填输入框，让用户看到真正生效的域名，而不是带协议头的原文。
@@ -686,13 +709,14 @@ internal class SettingsScaffoldState internal constructor(
                 port.showSnackbar(
                     if (applied.isEmpty()) "已清空自定义域名，恢复官方线路" else "已保存 ${applied.size} 个自定义域名",
                 )
-            }.onFailure { error ->
+            },
+            onFailure = { error ->
                 fields.customDomainsText.value = Domains.encode(runCatchingSuspending { port.apiDomains() }.getOrDefault(customDomains))
                 fields.selectedDomain.value = runCatchingSuspending { port.selectedApiDomain() }.getOrDefault(fields.selectedDomain.value)
                 refreshRouteSnapshot()
                 port.showSnackbar("保存域名失败：" + failureDetailRef.value(error))
-            }
-        }
+            },
+        )
     }
 
     /** 分页模式提交：越界索引忽略，同值不重复落盘（判定沿用 [resolvePaginationSelection]）。 */
