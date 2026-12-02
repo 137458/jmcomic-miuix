@@ -1,29 +1,107 @@
 # 第三方代码与许可证声明
 
-`jm3` 项目除文件头显式标注 `Apache-2.0` 或 `ISC` 的源文件外，其余源码均依据 [MIT](LICENSE) 许可证分发。
+JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用 ID 为 `com.jm3.app.miuix`，当前版本 2.0.0（versionCode `20000`）。源码仓库为 <https://github.com/137458/jmcomic-miuix>。本文汇总仓库内第三方源码文件与第三方依赖库的许可证信息。
+
+## 项目整体许可
+
+除文件头显式标注 `Apache-2.0` 或 `ISC` 的源文件外，本项目源码依据 MIT 许可证分发。许可证全文见 [LICENSE](LICENSE)。标注文件清单见下文「第三方源码文件」，依赖库清单见下文「第三方依赖库」。分发或修改本项目时，需保留上述许可证与版权声明。
 
 ## 第三方源码文件
 
+`app/src/main/kotlin/com/jm3/app/miuix/ui/` 目录下共 177 个 Kotlin 文件。其中 70 个保留 SPDX 许可标识头：69 个标注 `Apache-2.0`，1 个标注 `ISC`。其余 107 个文件无 SPDX 标识，按 MIT 分发。
+
 ### Apache License 2.0 标注文件
 
-`app/src/main/kotlin/com/jm3/app/miuix/ui/` 目录下共 69 个文件保留 `// SPDX-License-Identifier: Apache-2.0` 文件头，均依据 Apache License 2.0 分发：
+69 个文件均以 `// SPDX-License-Identifier: Apache-2.0` 作为首行。文件按所在目录分组列出。
 
-- `glass/`（15 个）：`BackdropSupport.kt`、`CombinedBackdrop.kt`、`DampedDragAnimation.kt`、`FloatingBottomBar.kt`、`FloatingBottomBarItems.kt`、`FloatingBottomBarLayers.kt`、`GlassFloatingActionBar.kt`、`GlassPullToRefresh.kt`、`GlassScaffold.kt`、`GlassSurface.kt`、`InnerShadow.kt`、`InteractiveHighlight.kt`、`Lens.kt`、`TopBarGlass.kt`、`Vibrancy.kt`。
-- `coui/`（37 个）：`page/` 下 26 个、`component/` 下 10 个、`theme/` 下 1 个；`icon/CouiIcons.kt` 为 ISC 标注，另计；无标注的自研排版与阅读器文件不计入。
-- `ui/` 根级（12 个）：`BottomSpacing.kt`、`GlassCapsule.kt`、`GlassChipRow.kt`、`GlassSnackbar.kt`、`InlineCodePresentation.kt`、`MiuixDockedNavigationBar.kt`、`NotesViewport.kt`、`NovelChapterLogic.kt`、`ReaderSettingsSection.kt`、`ReaderSettingsState.kt`、`StatePersistence.kt`、`TabPagerState.kt`。
+- `coui/component/`（10 个）：`CouiActionComponents.kt`、`CouiAppComponents.kt`、`CouiDetailSplitPane.kt`、`CouiDialogPolicy.kt`、`CouiFeedComponents.kt`、`CouiLoadingStates.kt`、`CouiNavigationComponents.kt`、`CouiPageState.kt`、`CouiScreenScaffold.kt`、`CouiWorkCard.kt`。
+- `coui/page/`（26 个）：`CouiAlbumDetailChapters.kt`、`CouiAlbumDetailScreen.kt`、`CouiBrowseScreen.kt`、`CouiCreatorScreen.kt`、`CouiCreatorWorkScreen.kt`、`CouiFavoritesScreen.kt`、`CouiFeedPolicy.kt`、`CouiFeedPrefetch.kt`、`CouiForumScreen.kt`、`CouiHistoryScreen.kt`、`CouiHomeScreen.kt`、`CouiLibraryScreen.kt`、`CouiLoginScreen.kt`、`CouiMainScreen.kt`、`CouiMineScreen.kt`、`CouiNotificationsScreen.kt`、`CouiNovelDetailScreen.kt`、`CouiNovelListScreen.kt`、`CouiProfileScreen.kt`、`CouiSearchScreen.kt`、`CouiSettingsScreen.kt`、`CouiShelfScreen.kt`、`CouiTasksScreen.kt`、`CouiTrackingScreen.kt`、`CouiUpdateScreen.kt`、`CouiWeekScreen.kt`。
+- `coui/theme/`（1 个）：`CouiTheme.kt`。
 - `effect/`（2 个）：`RuntimeShaderCompat.kt`、`ShaderCapability.kt`。
-- `route/`（1 个）：`AppRouteScreens.kt`。
 - `favorites/`（1 个）：`FavoriteScaffold.kt`。
+- `glass/`（15 个）：`BackdropSupport.kt`、`CombinedBackdrop.kt`、`DampedDragAnimation.kt`、`FloatingBottomBar.kt`、`FloatingBottomBarItems.kt`、`FloatingBottomBarLayers.kt`、`GlassFloatingActionBar.kt`、`GlassPullToRefresh.kt`、`GlassScaffold.kt`、`GlassSurface.kt`、`InnerShadow.kt`、`InteractiveHighlight.kt`、`Lens.kt`、`TopBarGlass.kt`、`Vibrancy.kt`。
+- `route/`（1 个）：`AppRouteScreens.kt`。
 - `week/`（1 个）：`WeekScaffold.kt`。
+- `ui/` 根级（12 个）：`BottomSpacing.kt`、`GlassCapsule.kt`、`GlassChipRow.kt`、`GlassSnackbar.kt`、`InlineCodePresentation.kt`、`MiuixDockedNavigationBar.kt`、`NotesViewport.kt`、`NovelChapterLogic.kt`、`ReaderSettingsSection.kt`、`ReaderSettingsState.kt`、`StatePersistence.kt`、`TabPagerState.kt`。
 
-Apache License 2.0 全文见 <https://www.apache.org/licenses/LICENSE-2.0>。
+按文件头注释，`glass/` 下 5 个文件移植自 pixez-flutter-MIUIX。光学与物理内核注明来自 Kyant0/AndroidLiquidGlass。涉及文件：`DampedDragAnimation.kt`、`FloatingBottomBar.kt`、`FloatingBottomBarItems.kt`、`FloatingBottomBarLayers.kt`、`InteractiveHighlight.kt`。
+
+测试源码另有 28 个文件保留同一标识头，按目录汇总如下。下表路径相对于 `app/src/test/kotlin/com/jm3/app/miuix/`。
+
+| 目录 | 文件数 |
+| :--- | ---: |
+| `data/history/` | 1 |
+| `ui/` | 5 |
+| `ui/coui/component/` | 4 |
+| `ui/coui/page/` | 14 |
+| `ui/favorites/` | 1 |
+| `ui/history/` | 1 |
+| `ui/tracking/` | 1 |
+| `ui/watchhistory/` | 1 |
+| 合计 | 28 |
 
 ### ISC License 标注文件
 
-`app/src/main/kotlin/com/jm3/app/miuix/ui/coui/icon/CouiIcons.kt` 由 Lucide（`lucide-static v1.70.0`）的 SVG 路径生成，保留 `// SPDX-License-Identifier: ISC` 文件头，依据 ISC License 分发。
+`coui/icon/CouiIcons.kt` 由 Lucide 的 `lucide-static v1.70.0` 图标路径生成，包含 35 个图标。文件首行标注 `// SPDX-License-Identifier: ISC`。文件按 ISC License 分发。
 
 ## 第三方依赖库
 
-- `COUI-Kit`（`io.github.itoseo:coui 0.0.1-alpha20`）：以二进制依赖接入，未复制源码。依据 Mozilla Public License 2.0（MPL-2.0）分发，全文见 <https://www.mozilla.org/en-US/MPL/2.0/>。
-- `Miuix`、`AndroidX`、`Coil`、`telephoto`、`kotlinx-coroutines`、`kotlinx-serialization`：均依据 Apache License 2.0 分发。
-- `jmcomic-api`（`io.github.jukomu:jmcomic-api v1.1.12`）：依据上游仓库声明为 MIT 许可证（Maven 构件元数据未内嵌许可证文件）。
+依赖版本取自 `gradle/libs.versions.toml`。Gradle 版本取自 `gradle/wrapper/gradle-wrapper.properties`。许可证字段取自构件 POM 的 `licenses` 声明。jmcomic 系列构件的 POM 未内嵌许可证信息，改按上游仓库的 `LICENSE` 文件判定。
+
+表中仅列出构建脚本声明的直接依赖。传递依赖按各自构件声明的许可证分发。
+
+### 运行时构件
+
+| 依赖 | Maven 坐标 | 版本 | 许可证 |
+| :--- | :--- | :--- | :--- |
+| AndroidX Core | `androidx.core:core-ktx` | 1.19.1 | Apache License 2.0 |
+| AndroidX Lifecycle | `androidx.lifecycle:lifecycle-runtime-ktx` | 2.11.0 | Apache License 2.0 |
+| AndroidX Activity | `androidx.activity:activity-compose` | 1.13.0 | Apache License 2.0 |
+| Jetpack Compose | `androidx.compose:compose-bom` | 2026.09.00 | Apache License 2.0 |
+| Coil | `io.coil-kt.coil3:coil-compose`、`io.coil-kt.coil3:coil-network-okhttp` | 3.6.3 | Apache License 2.0 |
+| telephoto | `me.saket.telephoto:zoomable-image-coil3` | 0.19.0 | Apache License 2.0 |
+| kotlinx.serialization | `org.jetbrains.kotlinx:kotlinx-serialization-json` | 1.12.0 | Apache License 2.0 |
+| kotlinx.coroutines | `org.jetbrains.kotlinx:kotlinx-coroutines-core` | 1.11.0 | Apache License 2.0 |
+| Room | `androidx.room:room-runtime`、`androidx.room:room-compiler` | 2.8.5 | Apache License 2.0 |
+| DataStore | `androidx.datastore:datastore-preferences` | 1.3.0 | Apache License 2.0 |
+| Miuix | `top.yukonga.miuix.kmp:miuix-ui-android` 等 7 个构件 | 0.9.5-rc02 | Apache License 2.0 |
+| COUI-Kit | `io.github.itoseo:coui` | 0.0.1-alpha20 | Mozilla Public License 2.0 |
+| jmcomic-api | `io.github.jukomu:jmcomic-api` | v1.1.12 | MIT License |
+| jmcomic-core | `io.github.jukomu:jmcomic-core` | v1.1.12 | MIT License |
+| jmcomic-android-support | `io.github.jukomu:jmcomic-android-support` | v1.1.12 | MIT License |
+| OkHttp | `com.squareup.okhttp3:okhttp` | 4.12.0 | Apache License 2.0 |
+
+Jetpack Compose 的版本由 BOM 统一管理。实际构件为 `androidx.compose.ui:ui`、`androidx.compose.ui:ui-graphics`、`androidx.compose.ui:ui-tooling` 与 `androidx.compose.foundation:foundation`，其中 `ui-tooling` 仅用于调试构建。
+
+Miuix 的 7 个构件为 `miuix-ui-android`、`miuix-icons-android`、`miuix-nav-android`、`miuix-preference-android`、`miuix-blur-android`、`miuix-material-android`、`miuix-squircle-android`，组前缀为 `top.yukonga.miuix.kmp`。
+
+COUI-Kit 以 Maven 二进制构件接入，构件 POM 的 `licenses` 声明为 Mozilla Public License 2.0。
+
+jmcomic-api 的 MIT 结论来自上游仓库 JUKOMU/JMComic-Api-Java 的 `LICENSE` 文件。Maven 构件 POM 未内嵌许可证信息。`jmcomic-core` 与 `jmcomic-android-support` 同属该仓库，按同一许可证处理。
+
+### 测试构件
+
+| 依赖 | Maven 坐标 | 版本 | 许可证 |
+| :--- | :--- | :--- | :--- |
+| Kotlin 测试库 | `org.jetbrains.kotlin:kotlin-test` | 2.4.21 | Apache License 2.0 |
+| kotlinx.coroutines 测试库 | `org.jetbrains.kotlinx:kotlinx-coroutines-test` | 1.11.0 | Apache License 2.0 |
+
+### 构建与代码生成工具
+
+| 工具 | Maven 坐标或分发 | 版本 | 许可证 |
+| :--- | :--- | :--- | :--- |
+| Gradle | `gradle-9.8.2-bin.zip` 分发包 | 9.8.2 | Apache License 2.0 |
+| Android Gradle Plugin | `com.android.tools.build:gradle` | 9.4.1 | Apache License 2.0 |
+| Kotlin Gradle 插件 | `org.jetbrains.kotlin:kotlin-gradle-plugin` | 2.4.21 | Apache License 2.0 |
+| Kotlin Compose 编译器插件 | `org.jetbrains.kotlin:compose-compiler-gradle-plugin` | 2.4.21 | Apache License 2.0 |
+| Kotlin 序列化插件 | `org.jetbrains.kotlin:kotlin-serialization` | 2.4.21 | Apache License 2.0 |
+| KSP | `com.google.devtools.ksp:symbol-processing-gradle-plugin` | 2.3.12 | Apache License 2.0 |
+
+`gradlew`、`gradlew.bat` 由 Gradle 生成，保留 `Apache-2.0` 标识头。
+
+## 许可证全文
+
+- Apache License 2.0：<https://www.apache.org/licenses/LICENSE-2.0>
+- ISC License：<https://spdx.org/licenses/ISC.html>
+- Mozilla Public License 2.0：<https://www.mozilla.org/en-US/MPL/2.0/>
+- MIT License：仓库内 [LICENSE](LICENSE)
