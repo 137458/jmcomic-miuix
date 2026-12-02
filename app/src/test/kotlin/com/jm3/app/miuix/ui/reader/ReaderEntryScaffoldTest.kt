@@ -99,12 +99,15 @@ private class FakeReaderEntryPort : ReaderEntryPort {
     var historyFailure: Throwable? = null
     var loggedIn: Boolean = false
     var comicReadFailure: Throwable? = null
+    var comicReadResult: Boolean = true
 
     val photoCalls = mutableListOf<String>()
     val albumCalls = mutableListOf<String>()
     val coverCalls = mutableListOf<String>()
     val history = mutableListOf<HistoryEntry>()
     val comicReadCalls = mutableListOf<String>()
+    val historySyncEvents = mutableListOf<String>()
+    var watchHistoryUpdates: Int = 0
 
     private val queuedPhotos = ArrayDeque<SessionOutcome<PhotoPages>>()
     private val photoGates = ArrayDeque<CompletableDeferred<Unit>>()
@@ -145,13 +148,21 @@ private class FakeReaderEntryPort : ReaderEntryPort {
     override suspend fun upsertHistory(entry: HistoryEntry) {
         historyFailure?.let { throw it }
         history += entry
+        historySyncEvents += "upsertHistory"
     }
 
     override val isLoggedIn: Boolean get() = loggedIn
 
-    override suspend fun recordComicRead(albumId: String) {
+    override suspend fun recordComicRead(albumId: String): Boolean {
         comicReadFailure?.let { throw it }
         comicReadCalls += albumId
+        historySyncEvents += "recordComicRead"
+        return comicReadResult
+    }
+
+    override fun markWatchHistoryUpdated() {
+        watchHistoryUpdates += 1
+        historySyncEvents += "markWatchHistoryUpdated"
     }
 }
 
@@ -558,5 +569,50 @@ class ReaderEntryScaffoldTest {
         subject.recordLoadedHistory()
 
         assertEquals(COVER_URL, port.history.single().coverUrl)
+    }
+
+    @Test
+    fun `已登录且云端上报成功时严格在recordComicRead之后触发watchHistory更新`() = runTest {
+        val scope = entryScope()
+        val port = FakeReaderEntryPort().apply { loggedIn = true }
+        val subject = state(scope, port)
+        scope.launch { subject.start() }
+        advanceUntilIdle()
+
+        subject.recordLoadedHistory()
+
+        assertEquals(1, port.watchHistoryUpdates)
+        assertEquals(listOf("upsertHistory", "recordComicRead", "markWatchHistoryUpdated"), port.historySyncEvents)
+    }
+
+    @Test
+    fun `云端上报返回失败或未登录时不触发watchHistory更新`() = runTest {
+        val scope = entryScope()
+        val failedPort = FakeReaderEntryPort().apply {
+            loggedIn = true
+            comicReadResult = false
+        }
+        val failedSubject = state(scope, failedPort)
+        scope.launch { failedSubject.start() }
+        advanceUntilIdle()
+        failedSubject.recordLoadedHistory()
+        assertEquals(0, failedPort.watchHistoryUpdates)
+
+        val thrownPort = FakeReaderEntryPort().apply {
+            loggedIn = true
+            comicReadFailure = IllegalStateException("网络超时")
+        }
+        val thrownSubject = state(scope, thrownPort)
+        scope.launch { thrownSubject.start() }
+        advanceUntilIdle()
+        thrownSubject.recordLoadedHistory()
+        assertEquals(0, thrownPort.watchHistoryUpdates)
+
+        val loggedOutPort = FakeReaderEntryPort().apply { loggedIn = false }
+        val loggedOutSubject = state(scope, loggedOutPort)
+        scope.launch { loggedOutSubject.start() }
+        advanceUntilIdle()
+        loggedOutSubject.recordLoadedHistory()
+        assertEquals(0, loggedOutPort.watchHistoryUpdates)
     }
 }

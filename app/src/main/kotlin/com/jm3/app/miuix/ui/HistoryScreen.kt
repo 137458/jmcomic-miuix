@@ -31,11 +31,11 @@ import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.LoadMoreOnScroll
 import com.jm3.app.miuix.ui.components.LoadingScreen
+import com.jm3.app.miuix.ui.components.MinTouchTarget
 import com.jm3.app.miuix.ui.components.PagerBar
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.overlayDialogMaxWidth
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
-import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
@@ -167,12 +167,14 @@ internal fun HistoryScreen(
                     actions = {
                         when {
                             selectedTab == HISTORY_TAB_LOCAL && albums.isNotEmpty() -> {
-                                TextButton(
-                                    text = HISTORY_CLEAR_CONFIRM,
-                                    onClick = { history.requestClearConfirm() },
-                                    minWidth = 48.dp,
-                                    minHeight = 36.dp,
-                                )
+                                MinTouchTarget(onClick = { history.requestClearConfirm() }) {
+                                    TextButton(
+                                        text = HISTORY_CLEAR_CONFIRM,
+                                        onClick = { history.requestClearConfirm() },
+                                        minWidth = 0.dp,
+                                        minHeight = 36.dp,
+                                    )
+                                }
                             }
                             selectedTab == HISTORY_TAB_CLOUD && loggedIn -> {
                                 IconButton(

@@ -154,8 +154,11 @@ internal interface ReaderEntryPort {
     /** 当前是否已登录（决定是否向服务端上报云端观看记录）。 */
     val isLoggedIn: Boolean get() = false
 
-    /** 上报云端观看记录（失败静默，不阻塞阅读）。 */
-    suspend fun recordComicRead(albumId: String) = Unit
+    /** 上报云端观看记录；返回是否上报成功。 */
+    suspend fun recordComicRead(albumId: String): Boolean = true
+
+    /** 上报成功后通知云端观看记录列表按需刷新。 */
+    fun markWatchHistoryUpdated() = Unit
 }
 
 /** 下载账本与网关的既有实现转成阅读器入口端口。 */
@@ -166,6 +169,7 @@ private fun ScreenDeps.asReaderEntryPort(): ReaderEntryPort {
     val history = history
     val downloadManager = downloadManager
     val account = account
+    val sessionCache = sessionCache
     return object : ReaderEntryPort {
         override suspend fun savedDownload(photoId: String): DownloadLedgerEntry? = downloadManager.find(photoId)
 
@@ -181,8 +185,11 @@ private fun ScreenDeps.asReaderEntryPort(): ReaderEntryPort {
 
         override val isLoggedIn: Boolean get() = account.user.value != null
 
-        override suspend fun recordComicRead(albumId: String) {
-            authCall.call { gateway.recordComicRead(albumId) }
+        override suspend fun recordComicRead(albumId: String): Boolean =
+            authCall.call { gateway.recordComicRead(albumId) } is SessionOutcome.Ok
+
+        override fun markWatchHistoryUpdated() {
+            sessionCache.markWatchHistoryUpdated()
         }
     }
 }
@@ -286,7 +293,10 @@ internal class ReaderEntryScaffoldState internal constructor(
             )
         }
         if (port.isLoggedIn) {
-            runCatchingSuspending { port.recordComicRead(albumId) }
+            val recorded = runCatchingSuspending { port.recordComicRead(albumId) }.getOrDefault(false)
+            if (recorded) {
+                port.markWatchHistoryUpdated()
+            }
         }
     }
 

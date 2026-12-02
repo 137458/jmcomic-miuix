@@ -8,6 +8,9 @@ import com.jm3.core.model.SearchResult
 import com.jm3.core.model.SearchScope
 import com.jm3.core.paging.PagedFeed
 import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * 一份列表的加载状态：首页发现流、首页搜索结果、浏览页结果共用同一套三态。
@@ -245,5 +248,15 @@ internal class SessionCache : ListStateCache<SearchResult> {
         homeSide = HomeSideData()
         checkInStates.clear()
         engagement.clear()
+    }
+
+    private val _watchHistoryVersion = MutableStateFlow(0L)
+
+    /** 云端观看记录成功上报后的递增版本号：通知云端页按需刷新，避免早于网络上报完成抢刷。 */
+    val watchHistoryVersion: StateFlow<Long> = _watchHistoryVersion.asStateFlow()
+
+    /** 标记云端观看记录已更新，唤醒激活态云端记录页按需刷新。 */
+    fun markWatchHistoryUpdated() {
+        _watchHistoryVersion.value += 1L
     }
 }

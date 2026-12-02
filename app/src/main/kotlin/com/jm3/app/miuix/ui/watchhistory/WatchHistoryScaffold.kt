@@ -256,8 +256,8 @@ internal fun rememberWatchHistoryScaffoldState(
     }
     var loaded by remember(state) { mutableStateOf(false) }
     var dirtyAfterLoaded by remember(state) { mutableStateOf(false) }
-    LaunchedEffect(state, deps.history) {
-        deps.history.version.drop(1).collect {
+    LaunchedEffect(state, deps.sessionCache) {
+        deps.sessionCache.watchHistoryVersion.drop(1).collect {
             if (loaded) dirtyAfterLoaded = true
         }
     }

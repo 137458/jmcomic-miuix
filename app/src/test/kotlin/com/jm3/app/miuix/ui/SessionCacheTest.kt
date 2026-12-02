@@ -282,4 +282,17 @@ class SessionCacheTest {
         assertFalse(cache.hasPage(keyLatest))
         assertNull(cache.stateOrNull(keyLatest))
     }
+
+    @Test
+    fun `markWatchHistoryUpdated 单调递增版本号且 clear 不回退`() {
+        val cache = SessionCache()
+        assertEquals(0L, cache.watchHistoryVersion.value)
+
+        cache.markWatchHistoryUpdated()
+        cache.markWatchHistoryUpdated()
+        assertEquals(2L, cache.watchHistoryVersion.value)
+
+        cache.clear()
+        assertEquals(2L, cache.watchHistoryVersion.value)
+    }
 }
