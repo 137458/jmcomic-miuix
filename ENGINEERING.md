@@ -59,7 +59,7 @@
     - `MainActivity.onStop`（`:79`）
     - 退出阅读器补记页码（`ui/ReaderEffects.kt:213`，作用域经 `ui/ReaderPages.kt:259` 传入，COUI 侧 `ui/coui/page/CouiReaderPages.kt:306`）
     - 快速退出阅读页入口异步补记本地与云端观看历史（`ui/reader/ReaderEntryScaffold.kt:330`）
-    - 设置页偏好写盘（`ScreenDeps.kt:173-178`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:617`、`:772`）
+    - 设置页偏好写盘（`ScreenDeps.kt:173-178`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:639`、`:800`）
 - 偏好写盘必须挂进程作用域：退出设置页会取消 `rememberCoroutineScope`，内存态与 DataStore 会半途不一致。
 - 新增 `appScope` 用法须说明为何无法挂 `rememberCoroutineScope`。
 - 不引入 `ViewModel`。屏幕状态用 `remember` 与 `LaunchedEffect` 编排；状态复杂时抽纯 Kotlin 容器（如 `AlbumDetailStateHolder`）。
@@ -153,7 +153,7 @@
 - 域名清洗一律经 `Domains`（`core/src/main/kotlin/com/jm3/core/settings/Domains.kt:6`）。禁止在屏幕硬编码 URL。
 - 线路可观测面收在 `DomainRoutes`（`Jm3Gateway.kt:55`）：暴露 `usedDomain`（`:57`）、`candidateDomains`（`:60`）、`domainsReady`（`:63`）、`domainLatency`（`:66`）与 `reprobeDomains`（`:69`）。网关侧五个 override 只做转发（`:547-557`），生产实现 `LibraryDomainControls`（`:680` 起）委托库客户端（自动模式下 `usedDomain` 读取已就绪的 `domainManager.bestDomain`，`candidateDomains` 直接读 `domainManager.domains` 不阻塞）。
 - 屏幕经 `ScreenDeps.routes`（`ScreenDeps.kt:71`）读取，现有消费点集中在共享骨架：
-    - `ui/settings/SettingsScaffold.kt:414-416`、`:525`、`:575`、`:578`
+    - `ui/settings/SettingsScaffold.kt:436-438`、`:548`、`:598`、`:600`
     - `ui/album/AlbumDetailScaffold.kt:307`（双皮肤详情页统一经 `deps.routes` 消费 `usedDomain()`）
     - `ui/tasks/TasksScaffold.kt:376`、`:381`
     - `ui/shelf/ShelfScaffold.kt:183`、`:187`
@@ -265,7 +265,7 @@
 - **能力门槛唯一**：运行时着色器可用性只问 `isRuntimeShaderSupported`（`ui/effect/ShaderCapability.kt:44`，带 `@ChecksSdkIntAtLeast` `:43`）。禁止 import `miuix` 库内同名函数，禁止另写 `SDK_INT` 判断。
 - 调用点收敛于以下位置：
     - `ui/effect/RuntimeShaderCompat.kt:21`、`:35`、`:44`、`ui/effect/BgEffectBackground.kt:37`
-    - `ui/glass/BackdropSupport.kt:21`、`ui/glass/FloatingBottomBar.kt:224`、`:236`、`:447`
+    - `ui/glass/BackdropSupport.kt:21`、`ui/glass/FloatingBottomBar.kt:215`、`:227`、`:440`
     - `ui/glass/GlassScaffold.kt:130`、`ui/glass/GlassSurface.kt:253`、`ui/glass/Lens.kt:26`、`ui/glass/InteractiveHighlight.kt:55`
 - 需要展示「为什么不可用」时用查询形态 `ShaderCapability`（`:15`）与 `resolveShaderCapability`（`:22`），原因枚举 `ShaderUnavailableReason`（`:9`）。
 - **顶栏玻璃计划唯一**：顶栏磨砂由 `GlassScaffold` 内部渐进模糊承担，不画 `glassSurface`。
@@ -303,15 +303,15 @@
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
 - **`:core`**：81 个测试类 / 778 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：142 个测试类 / 1,270 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：223 个测试类 / 2,048 个用例，0 失败、0 跳过（223 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
+- **`:app`**：142 个测试类 / 1,274 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：223 个测试类 / 2,052 个用例，0 失败、0 跳过（223 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest`、`WeekScaffoldTest`。
 
 规模靠前的骨架测试：
 
-- `FavoriteScaffoldTest`（47）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
-- `SettingsScaffoldTest`（24）、`ForumScaffoldTest`（23）、`BrowseScaffoldTest`（22）
+- `FavoriteScaffoldTest`（47）、`SettingsScaffoldTest`（28）、`TasksScaffoldTest`（26）
+- `SearchScaffoldTest`（24）、`ForumScaffoldTest`（23）、`BrowseScaffoldTest`（22）
 - `MainScaffoldTest`（22）、`NotificationsScaffoldTest`（21）、`HistoryScaffoldTest`（20）
 - `TrackingScaffoldTest`（19）、`WeekScaffoldTest`（19）、`MineScaffoldTest`（18）
 - `WatchHistoryScaffoldTest`（18）、`SettingsSectionsTest`（18）、`AlbumDetailScaffoldTest`（17）
