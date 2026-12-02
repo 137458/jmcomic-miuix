@@ -1,6 +1,6 @@
 # JM3 Miuix
 
-JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用基于 Jetpack Compose 构建，提供漫画阅读、社区互动与离线下载。应用不含广告、热更新与充值支付。当前版本 2.0.0（versionCode 20000）。
+JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用基于 Jetpack Compose 构建，提供漫画阅读、社区互动与离线下载。应用不含广告、热更新与充值支付。当前版本 2.1.0（versionCode 20100）。
 
 ## 功能
 
