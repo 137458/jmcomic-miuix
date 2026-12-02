@@ -72,7 +72,7 @@ import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
 import com.itos.coui.topappbar.TopAppBarButtonGroup
-import com.jm3.app.miuix.data.download.DownloadManager
+import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.album.rememberAlbumDetailScaffoldState
 import com.jm3.app.miuix.ui.AlbumCoverImage
 import com.jm3.app.miuix.ui.AlbumDetailHeroFlightEffect
@@ -87,11 +87,12 @@ import com.jm3.app.miuix.ui.HERO_COVER_WIDTH_DP
 import com.jm3.app.miuix.ui.LocalAlbumDetailRootCoordinates
 import com.jm3.app.miuix.ui.LocalAlbumHeroHost
 import com.jm3.app.miuix.ui.LocalWideLayout
-import com.jm3.app.miuix.ui.SessionCache
 import com.jm3.app.miuix.ui.StringSetSaver
 import com.jm3.app.miuix.ui.albumHeroCover
 import com.jm3.app.miuix.ui.albumHeroHeader
 import com.jm3.app.miuix.ui.rememberSavedDialogDraft
+import com.jm3.app.miuix.ui.favorites.favoriteFolderOptions
+import com.jm3.app.miuix.ui.favorites.favoriteMovableFolders
 import com.jm3.app.miuix.ui.coui.component.CouiSectionTitleText
 import com.jm3.app.miuix.ui.coui.component.CouiBodyText
 import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
@@ -123,7 +124,7 @@ import com.jm3.app.miuix.ui.coui.component.couiTopAppBarColors
 import com.jm3.app.miuix.ui.coui.component.couiPressable
 import com.jm3.app.miuix.ui.coui.component.rememberCouiImeOccupiesPage
 import com.jm3.app.miuix.ui.coui.component.couiWithBottomPadding
-import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
+import com.jm3.app.miuix.ui.rememberRetainedTarget
 import com.jm3.app.miuix.ui.couiPageExtraBottomDp
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiStrings
@@ -133,18 +134,12 @@ import com.jm3.app.miuix.ui.rememberReaderImageLoader
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.skin.LocalSkin
 import com.jm3.core.AlbumPreviewPlan
-import com.jm3.core.DomainRoutes
-import com.jm3.core.Jm3Gateway
-import com.jm3.core.download.DownloadStore
-import com.jm3.core.history.HistoryRepository
 import com.jm3.core.model.AlbumDetail
 import com.jm3.core.model.Chapter
 import com.jm3.core.model.CommentItem
 import com.jm3.core.model.CommentSegment
 import com.jm3.core.model.SearchResult
 import com.jm3.core.model.SearchScope
-import com.jm3.core.session.AccountManager
-import com.jm3.core.session.AuthCall
 import kotlinx.coroutines.flow.collect
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -178,14 +173,7 @@ internal fun CouiAlbumDetailScreen(
     onBack: () -> Unit,
     nav: AppRoutes,
     snackbarHostState: SnackbarHostState,
-    gateway: Jm3Gateway,
-    routes: DomainRoutes,
-    authCall: AuthCall,
-    history: HistoryRepository,
-    downloadManager: DownloadManager,
-    downloadFiles: DownloadStore,
-    account: AccountManager,
-    sessionCache: SessionCache,
+    deps: ScreenDeps,
 ) {
     CouiTheme {
         CouiAlbumDetailScreenBody(
@@ -198,14 +186,7 @@ internal fun CouiAlbumDetailScreen(
             onOpenSearch = nav::search,
             onOpenLogin = nav::login,
             snackbarHostState = snackbarHostState,
-            gateway = gateway,
-            routes = routes,
-            authCall = authCall,
-            history = history,
-            downloadManager = downloadManager,
-            downloadFiles = downloadFiles,
-            account = account,
-            sessionCache = sessionCache,
+            deps = deps,
         )
     }
 }
@@ -221,17 +202,10 @@ private fun CouiAlbumDetailScreenBody(
     onOpenSearch: (query: String, scope: SearchScope) -> Unit,
     onOpenLogin: () -> Unit,
     snackbarHostState: SnackbarHostState,
-    gateway: Jm3Gateway,
-    routes: DomainRoutes,
-    authCall: AuthCall,
-    history: HistoryRepository,
-    downloadManager: DownloadManager,
-    downloadFiles: DownloadStore,
-    account: AccountManager,
-    sessionCache: SessionCache,
+    deps: ScreenDeps,
 ) {
     // 预览图与阅读页共用同一套图片加载器（含同一份缓存），避免再建第二个 loader
-    val previewImageLoader = rememberReaderImageLoader(gateway, downloadFiles, authCall)
+    val previewImageLoader = rememberReaderImageLoader(deps.gateway, deps.downloadFiles, deps.authCall)
 
     // 会话、快照、收藏夹恢复、预览取图与下载/分享动作的编排与 Miuix 皮肤共用同一份
     val scaffold = rememberAlbumDetailScaffoldState(
@@ -239,13 +213,7 @@ private fun CouiAlbumDetailScreenBody(
         initialTitle = initialTitle,
         initialCoverUrl = initialCoverUrl,
         snackbarHostState = snackbarHostState,
-        gateway = gateway,
-        routes = routes,
-        authCall = authCall,
-        history = history,
-        account = account,
-        sessionCache = sessionCache,
-        downloadManager = downloadManager,
+        deps = deps,
         onOpenLogin = onOpenLogin,
     )
     val stateHolder = scaffold.stateHolder
@@ -394,7 +362,7 @@ private fun CouiAlbumDetailScreenBody(
                                     resumeId = resumeId,
                                     loggedIn = user != null,
                                     favorited = uiState.favorited,
-                                    liked = sessionCache.engagement.likedOf(albumId) ?: uiState.liked,
+                                    liked = deps.sessionCache.engagement.likedOf(albumId) ?: uiState.liked,
                                     tracking = uiState.tracking,
                                     trackingBusy = uiState.trackingBusy,
                                     onRead = onOpenReader,
@@ -1187,12 +1155,14 @@ private fun CouiRelatedGroup(
             items(related, key = { it.id }) { item ->
                 val subtitle = item.authors.joinToString(" / ")
                 val itemShape = RoundedCornerShape(coverCorner)
+                val heroSourceKey = remember { Any() }
                 val heroModifier = if (item.coverUrl != null) {
                     Modifier.albumHeroCover(
                         albumId = item.id,
                         url = item.coverUrl,
                         title = item.title,
                         cornerDp = coverCorner.value,
+                        sourceKey = heroSourceKey,
                     )
                 } else {
                     Modifier
@@ -1203,7 +1173,13 @@ private fun CouiRelatedGroup(
                         .clip(itemShape)
                         // 卡片上半是封面图：光必须画在内容之上才看得见
                         .couiPressable(shape = itemShape, spotlightAboveContent = true) {
-                            heroHost?.startForward(item.id, item.coverUrl, coverCorner.value, item.title)
+                            heroHost?.startForward(
+                                albumId = item.id,
+                                url = item.coverUrl,
+                                cornerDp = coverCorner.value,
+                                title = item.title,
+                                sourceKey = heroSourceKey,
+                            )
                             onOpenAlbum(item.id)
                         },
                 ) {
@@ -1367,8 +1343,8 @@ private fun CouiFolderDialog(
                 summary = "默认收藏夹",
                 onClick = { onPick("0") },
             )
-            folders.entries.filter { it.key != "0" }.forEach { entry ->
-                CouiDialogRow(title = entry.value, onClick = { onPick(entry.key) })
+            favoriteMovableFolders(favoriteFolderOptions(folders)).forEach { option ->
+                CouiDialogRow(title = option.name, onClick = { onPick(option.id.toString()) })
             }
             if (favorited) {
                 CouiDialogRow(title = "取消收藏", danger = true, onClick = onCancelFavorite)

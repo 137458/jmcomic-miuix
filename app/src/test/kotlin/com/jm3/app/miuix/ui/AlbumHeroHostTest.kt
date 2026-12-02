@@ -644,4 +644,62 @@ class AlbumHeroHostTest {
         host.latchDetailTransitionMode(false)
         assertFalse(host.detailUsesHero)
     }
+
+    @Test
+    fun `同屏多张相同作品卡片点击前卡时精准从前卡起飞且仅隐藏被点卡片`() {
+        val host = AlbumHeroHost()
+        val rectA = HeroRect(left = 10f, top = 20f, width = 60f, height = 80f)
+        val rectB = HeroRect(left = 100f, top = 20f, width = 60f, height = 80f)
+        val sourceA = Any()
+        val sourceB = Any()
+
+        host.registerCover(albumId, sourceKey = sourceA, url = coverUrl, rect = rectA, cornerDp = cardCorner, title = "卡片A")
+        host.registerCover(albumId, sourceKey = sourceB, url = "https://example.com/b.jpg", rect = rectB, cornerDp = 12f, title = "卡片B")
+
+        assertTrue(host.startForward(albumId, coverUrl, cardCorner, "卡片A", sourceKey = sourceA))
+        assertEquals(rectA, host.pending?.from)
+
+        host.registerHeader(albumId, coverUrl, headerRect, cardCorner)
+        assertTrue(host.resolvePending())
+        val forwardId = assertNotNull(host.flight).id
+        host.markOverlayReady(forwardId)
+
+        assertTrue(host.isCoverHidden(albumId, sourceA))
+        assertFalse(host.isCoverHidden(albumId, sourceB))
+        assertTrue(host.isHeaderHidden(albumId))
+
+        host.finishFlight(forwardId)
+        assertFalse(host.isCoverHidden(albumId, sourceA))
+        assertFalse(host.isCoverHidden(albumId, sourceB))
+
+        // 反向飞行回到原起飞卡片 rectA，且同样仅隐藏 sourceA
+        assertTrue(host.startBackward(albumId))
+        val backwardFlight = assertNotNull(host.flight)
+        assertEquals(rectA, backwardFlight.to)
+        host.markOverlayReady(backwardFlight.id)
+        host.setBackwardProgress(backwardFlight.id, 0.5f)
+        assertTrue(host.isCoverHidden(albumId, sourceA))
+        assertFalse(host.isCoverHidden(albumId, sourceB))
+        host.finishFlight(backwardFlight.id)
+        assertFalse(host.isCoverHidden(albumId, sourceA))
+
+        // 原卡片已反注册时，反向飞行安全降级到仍存活的同作品卡片 rectB
+        host.restoreOrigin(albumId)
+        host.unregisterCover(albumId, sourceKey = sourceA, rect = rectA)
+        assertTrue(host.startBackward(albumId))
+        assertEquals(rectB, host.flight?.to)
+    }
+
+    @Test
+    fun `cancelPending 清理激活的源标记且不残留隐藏`() {
+        val host = AlbumHeroHost()
+        val sourceA = Any()
+        val rectA = HeroRect(left = 10f, top = 20f, width = 60f, height = 80f)
+        host.registerCover(albumId, sourceKey = sourceA, url = coverUrl, rect = rectA, cornerDp = cardCorner)
+
+        assertTrue(host.startForward(albumId, coverUrl, cardCorner, sourceKey = sourceA))
+        host.cancelPending()
+        assertNull(host.pending)
+        assertFalse(host.isCoverHidden(albumId, sourceA))
+    }
 }

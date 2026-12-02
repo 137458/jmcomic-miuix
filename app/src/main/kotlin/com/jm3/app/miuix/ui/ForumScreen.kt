@@ -407,13 +407,20 @@ private fun ForumTopicCard(
         Column(modifier = Modifier.fillMaxWidth()) {
             CommentRow(item = item, onReply = onReply, onOpenAlbum = onOpenAlbum)
             if (albumName != null && albumId != null) {
+                val heroSourceKey = remember { Any() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(RelatedWorkTokens.RelatedWorkOuterInset)
                         .squircleBackground(MiuixTheme.colorScheme.surfaceContainerHigh, RelatedWorkTokens.RelatedWorkCorner)
                         .clickable {
-                            heroHost?.startForward(albumId, item.albumCoverUrl, HERO_THUMB_CORNER_DP, albumName)
+                            heroHost?.startForward(
+                                albumId = albumId,
+                                url = item.albumCoverUrl,
+                                cornerDp = HERO_THUMB_CORNER_DP,
+                                title = albumName,
+                                sourceKey = heroSourceKey,
+                            )
                             onOpenAlbum(albumId)
                         }
                         // 触感交给点击本身，避免整行点击时重复震动
@@ -424,6 +431,7 @@ private fun ForumTopicCard(
                     WorkThumbnail(
                         url = item.albumCoverUrl,
                         albumId = albumId,
+                        heroSourceKey = heroSourceKey,
                         contentDescription = albumName,
                     )
                     // 间距与缩略图间距同值，两行内容左缘才对得齐

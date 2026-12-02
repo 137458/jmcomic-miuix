@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -126,13 +127,20 @@ internal fun WorkCover(
     modifier: Modifier = Modifier,
     albumId: String? = null,
     title: String? = null,
+    heroSourceKey: Any? = null,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     Box(modifier = modifier) {
         // 缺图时封面位置由 AlbumCoverImage 自己的骨架底衬占住，卡片尺寸一律由调用方给定
         val heroModifier = if (albumId != null && url != null) {
-            Modifier.albumHeroCover(albumId = albumId, url = url, title = title, cornerDp = cornerDp)
+            Modifier.albumHeroCover(
+                albumId = albumId,
+                url = url,
+                title = title,
+                cornerDp = cornerDp,
+                sourceKey = heroSourceKey,
+            )
         } else {
             Modifier
         }
@@ -325,13 +333,14 @@ internal fun WorkGridCard(
 ) {
     val heroHost = LocalAlbumHeroHost.current
     val cardCorner = LocalSkin.current.shapes.cardCorner
+    val heroSourceKey = remember { Any() }
     Card(
         modifier = modifier.pressScale(),
         cornerRadius = cardCorner,
         insideMargin = PaddingValues(0.dp),
         onClick = {
             if (albumId != null) {
-                heroHost?.startForward(albumId, coverUrl, cardCorner.value, title)
+                heroHost?.startForward(albumId, coverUrl, cardCorner.value, title, sourceKey = heroSourceKey)
             }
             onClick()
         },
@@ -342,6 +351,7 @@ internal fun WorkGridCard(
                 cornerDp = cardCorner.value,
                 albumId = albumId,
                 title = title,
+                heroSourceKey = heroSourceKey,
                 contentDescription = coverContentDescription,
                 modifier = Modifier.fillMaxWidth().aspectRatio(WorkCardTokens.CoverAspect),
             )
@@ -399,6 +409,7 @@ internal fun WorkRowCard(
 ) {
     val heroHost = LocalAlbumHeroHost.current
     val cardCorner = LocalSkin.current.shapes.cardCorner
+    val heroSourceKey = remember { Any() }
     Card(
         // 两列行卡由容器对齐：父级给出确定高度时撑满，卡片底色与描边才与同行另一张等高。
         // 单列列表的父级高度无界，fillMaxHeight 不生效，行高仍由封面与文字决定。
@@ -407,7 +418,7 @@ internal fun WorkRowCard(
         insideMargin = PaddingValues(0.dp),
         onClick = {
             if (albumId != null) {
-                heroHost?.startForward(albumId, coverUrl, cardCorner.value, title)
+                heroHost?.startForward(albumId, coverUrl, cardCorner.value, title, sourceKey = heroSourceKey)
             }
             onClick()
         },
@@ -419,6 +430,7 @@ internal fun WorkRowCard(
                 cornerDp = cardCorner.value,
                 albumId = albumId,
                 title = title,
+                heroSourceKey = heroSourceKey,
                 contentDescription = coverContentDescription,
                 modifier = Modifier
                     .fixedIntrinsicSize(
@@ -467,6 +479,7 @@ internal fun WorkThumbnail(
     url: String?,
     modifier: Modifier = Modifier,
     albumId: String? = null,
+    heroSourceKey: Any? = null,
     contentDescription: String? = null,
 ) {
     val thumbSize = Modifier.size(WorkCardTokens.ThumbWidth, WorkCardTokens.ThumbHeight)
@@ -475,7 +488,12 @@ internal fun WorkThumbnail(
         return
     }
     val heroModifier = if (albumId != null) {
-        Modifier.albumHeroCover(albumId = albumId, url = url, cornerDp = HERO_THUMB_CORNER_DP)
+        Modifier.albumHeroCover(
+            albumId = albumId,
+            url = url,
+            cornerDp = HERO_THUMB_CORNER_DP,
+            sourceKey = heroSourceKey,
+        )
     } else {
         Modifier
     }

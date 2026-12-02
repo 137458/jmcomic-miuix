@@ -649,4 +649,44 @@ class AlbumDetailStateHolderTest {
 
         testScope.cancel()
     }
+
+    @Test
+    fun openFolderSheet对重复数字键收藏夹去重且pickFolder命中真实夹名() = runTest {
+        val testScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val messages = mutableListOf<String>()
+        var toggledFolderId: String? = null
+        val holder = AlbumDetailStateHolder(
+            albumId = "123",
+            gateway = fakeGateway(
+                onFavorites = {
+                    FavoritePage(
+                        currentPage = 1,
+                        totalPages = 1,
+                        items = emptyList(),
+                        folders = linkedMapOf("0" to "全部", "00" to "脏零", "01" to "首选", "1" to "重复", "bad" to "脏键"),
+                    )
+                },
+                onToggleFavorite = { _, folderId -> toggledFolderId = folderId },
+            ),
+            history = InMemoryHistoryRepository(),
+            scope = testScope,
+            showMessage = { messages.add(it) },
+            authCall = AuthCall(NoopGate, UnconfinedTestDispatcher(testScheduler)),
+            onOpenLogin = {},
+            engagement = AlbumEngagementStore(),
+        )
+
+        holder.openFolderSheet()
+        advanceUntilIdle()
+
+        assertEquals(linkedMapOf("0" to "全部", "1" to "首选"), holder.uiState.value.folders)
+
+        holder.pickFolder("1")
+        advanceUntilIdle()
+
+        assertEquals("1", toggledFolderId)
+        assertEquals("已收藏到「首选」", messages.lastOrNull())
+
+        testScope.cancel()
+    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.data.download.DownloadManager
 import com.jm3.app.miuix.ui.AlbumDetailStateHolder
 import com.jm3.app.miuix.ui.AlbumDetailUiSnapshot
@@ -22,24 +23,18 @@ import com.jm3.app.miuix.ui.AlbumDetailViewState
 import com.jm3.app.miuix.ui.AlbumHeroHost
 import com.jm3.app.miuix.ui.AlbumUiState
 import com.jm3.app.miuix.ui.LocalAlbumHeroHost
-import com.jm3.app.miuix.ui.SessionCache
 import com.jm3.app.miuix.ui.copyTextToClipboard
 import com.jm3.app.miuix.ui.orDegrade
 import com.jm3.core.AlbumPreviewPlan
 import com.jm3.core.ChapterLabels
-import com.jm3.core.DomainRoutes
-import com.jm3.core.Jm3Gateway
 import com.jm3.core.albumPreviewPlan
 import com.jm3.core.asAlbumDetailPort
-import com.jm3.core.history.HistoryRepository
 import com.jm3.core.model.AlbumDetail
 import com.jm3.core.model.Chapter
 import com.jm3.core.model.Jm3User
 import com.jm3.core.model.PageImage
 import com.jm3.core.model.PhotoPages
 import com.jm3.core.normalizeAlbumId
-import com.jm3.core.session.AccountManager
-import com.jm3.core.session.AuthCall
 import com.jm3.core.session.SessionOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -243,33 +238,27 @@ internal fun rememberAlbumDetailScaffoldState(
     initialTitle: String?,
     initialCoverUrl: String?,
     snackbarHostState: SnackbarHostState,
-    gateway: Jm3Gateway,
-    routes: DomainRoutes,
-    authCall: AuthCall,
-    history: HistoryRepository,
-    account: AccountManager,
-    sessionCache: SessionCache,
-    downloadManager: DownloadManager,
+    deps: ScreenDeps,
     onOpenLogin: () -> Unit,
 ): AlbumDetailScaffoldState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val heroHost = LocalAlbumHeroHost.current
-    val userState = account.user.collectAsState()
-    val routesRef = rememberUpdatedState(routes)
+    val userState = deps.account.user.collectAsState()
+    val routesRef = rememberUpdatedState(deps.routes)
     val snapshotState = rememberSaveable(albumId, stateSaver = AlbumDetailUiSnapshotSaver) {
         mutableStateOf(AlbumDetailUiSnapshot())
     }
-    val stateHolder = remember(albumId) {
+    val stateHolder = remember(albumId, deps) {
         AlbumDetailStateHolder(
             albumId = albumId,
-            gateway = gateway.asAlbumDetailPort(),
-            authCall = authCall,
-            history = history,
+            gateway = deps.gateway.asAlbumDetailPort(),
+            authCall = deps.authCall,
+            history = deps.history,
             scope = scope,
             showMessage = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
             onOpenLogin = onOpenLogin,
-            engagement = sessionCache.engagement,
+            engagement = deps.sessionCache.engagement,
         ).apply { restoreUiSnapshot(snapshotState.value) }
     }
     val uiStateState = stateHolder.uiState.collectAsState()
@@ -296,8 +285,8 @@ internal fun rememberAlbumDetailScaffoldState(
         stateHolder.loadAll(userState.value?.uid)
     }
     // 阅读历史有写入/删除时自动刷新当前作品的续读与已读标记
-    LaunchedEffect(albumId, history) {
-        history.version.drop(1).collectLatest { stateHolder.loadHistory() }
+    LaunchedEffect(albumId, deps.history) {
+        deps.history.version.drop(1).collectLatest { stateHolder.loadHistory() }
     }
     // 详情页预览：登录且详情就绪后取首章前几页；未登录、无章节、请求失败一律隐藏整块
     val previewPages = remember(albumId) { mutableStateOf<List<PageImage>>(emptyList()) }
@@ -308,16 +297,16 @@ internal fun rememberAlbumDetailScaffoldState(
     LaunchedEffect(albumId, userState.value?.uid, previewChapterId) {
         previewPages.value = emptyList()
         if (previewChapterId == null) return@LaunchedEffect
-        previewPages.value = albumPreviewPages(authCall.call { gateway.photo(previewChapterId) })
+        previewPages.value = albumPreviewPages(deps.authCall.call { deps.gateway.photo(previewChapterId) })
     }
-    return remember(albumId, stateHolder, initialTitle, initialCoverUrl, heroHost) {
+    return remember(albumId, stateHolder, initialTitle, initialCoverUrl, heroHost, deps) {
         AlbumDetailScaffoldState(
             context = context,
             scope = scope,
             snackbarHostState = snackbarHostState,
-            downloadManager = downloadManager,
+            downloadManager = deps.downloadManager,
             onOpenLogin = onOpenLogin,
-            shareHost = { authCall.call { routesRef.value.usedDomain() }.orDegrade<String?>(null) },
+            shareHost = { deps.authCall.call { routesRef.value.usedDomain() }.orDegrade<String?>(null) },
             uiStateRef = uiStateState,
             userRef = userState,
             previewPages = previewPages,

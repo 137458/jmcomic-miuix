@@ -78,7 +78,7 @@ import com.jm3.app.miuix.ui.coui.component.rememberCouiScreenScrollBehavior
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
 import com.jm3.app.miuix.ui.coui.component.couiPressable
 import com.jm3.app.miuix.ui.coui.component.couiWorkCardShape
-import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
+import com.jm3.app.miuix.ui.rememberRetainedTarget
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiStrings
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
@@ -539,6 +539,7 @@ private fun CouiForumTopic(
             )
         }
         if (albumName != null && albumId != null) {
+            val heroSourceKey = remember { Any() }
             val rowShape = CouiShape(radius = 10.dp, cornerWeight = 3f)
             val heroModifier = if (item.albumCoverUrl != null) {
                 Modifier.albumHeroCover(
@@ -546,6 +547,7 @@ private fun CouiForumTopic(
                     url = item.albumCoverUrl,
                     title = albumName,
                     cornerDp = HERO_THUMB_CORNER_DP,
+                    sourceKey = heroSourceKey,
                 )
             } else {
                 Modifier
@@ -557,7 +559,13 @@ private fun CouiForumTopic(
                     .clip(rowShape)
                     .background(scheme.container)
                     .couiPressable(shape = rowShape, onClick = {
-                        heroHost?.startForward(albumId, item.albumCoverUrl, HERO_THUMB_CORNER_DP, albumName)
+                        heroHost?.startForward(
+                            albumId = albumId,
+                            url = item.albumCoverUrl,
+                            cornerDp = HERO_THUMB_CORNER_DP,
+                            title = albumName,
+                            sourceKey = heroSourceKey,
+                        )
                         onOpenAlbum(albumId)
                     })
                     .padding(horizontal = 10.dp, vertical = 8.dp),

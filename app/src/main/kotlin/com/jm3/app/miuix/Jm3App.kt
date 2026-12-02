@@ -88,7 +88,7 @@ import com.jm3.app.miuix.ui.coui.page.CouiTrackingScreen
 import com.jm3.app.miuix.ui.coui.page.CouiUpdateScreen
 import com.jm3.app.miuix.ui.coui.page.CouiWeekScreen
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
-import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
+import com.jm3.app.miuix.ui.rememberRetainedTarget
 import com.jm3.app.miuix.ui.glass.LocalGlassStyle
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.route.SkinRoute

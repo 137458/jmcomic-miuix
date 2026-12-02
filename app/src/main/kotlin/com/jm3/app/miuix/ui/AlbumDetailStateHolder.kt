@@ -1,6 +1,7 @@
 package com.jm3.app.miuix.ui
 
 import com.jm3.app.miuix.ui.components.COMMENT_REPLY_MAX_LENGTH
+import com.jm3.app.miuix.ui.favorites.normalizeFavoriteFolders
 import com.jm3.core.history.HistoryRepository
 import com.jm3.core.AlbumDetailPort
 import com.jm3.core.appendedBy
@@ -257,8 +258,11 @@ internal class AlbumDetailStateHolder(
             if (page == null) {
                 dismissFolderSheet()
                 report(outcome, "收藏夹加载失败")
-            } else if (page.folders.isNotEmpty()) {
-                _uiState.update { it.copy(folders = page.folders) }
+            } else {
+                val normalized = normalizeFavoriteFolders(page.folders)
+                if (normalized.isNotEmpty()) {
+                    _uiState.update { it.copy(folders = normalized) }
+                }
             }
         }
     }

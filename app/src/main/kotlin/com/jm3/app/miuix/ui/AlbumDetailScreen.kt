@@ -52,8 +52,8 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.coui.theme.CouiStrings
-import com.jm3.app.miuix.data.download.DownloadManager
 import com.jm3.app.miuix.ui.album.rememberAlbumDetailScaffoldState
 import com.jm3.app.miuix.ui.components.ActionCell
 import com.jm3.app.miuix.ui.components.BackButton
@@ -68,6 +68,8 @@ import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.largeScreenTitleStyle
 import com.jm3.app.miuix.ui.components.pressScale
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
+import com.jm3.app.miuix.ui.favorites.favoriteFolderOptions
+import com.jm3.app.miuix.ui.favorites.favoriteMovableFolders
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.glass.GlassSmallTopAppBar
@@ -77,13 +79,7 @@ import com.jm3.app.miuix.ui.skin.LocalSkin
 import com.jm3.app.miuix.ui.skin.SkinShapes
 import com.jm3.core.AlbumPreviewPlan
 import com.jm3.core.ChapterLabels
-import com.jm3.core.DomainRoutes
-import com.jm3.core.Jm3Gateway
-import com.jm3.core.download.DownloadStore
-import com.jm3.core.history.HistoryRepository
 import com.jm3.core.layout.WideLayoutPolicy
-import com.jm3.core.session.AccountManager
-import com.jm3.core.session.AuthCall
 import com.jm3.core.model.AlbumDetail
 import com.jm3.core.model.Chapter
 import com.jm3.core.model.CommentItem
@@ -144,31 +140,18 @@ internal fun AlbumDetailScreen(
     onBack: () -> Unit,
     nav: AppRoutes,
     snackbarHostState: SnackbarHostState,
-    gateway: Jm3Gateway,
-    routes: DomainRoutes,
-    authCall: AuthCall,
-    history: HistoryRepository,
-    downloadManager: DownloadManager,
-    downloadFiles: DownloadStore,
-    account: AccountManager,
-    sessionCache: SessionCache,
+    deps: ScreenDeps,
 ) {
     val skin = LocalSkin.current
     // 预览图与阅读页共用同一套图片加载器（含同一份缓存），避免再建第二个 loader
-    val previewImageLoader = rememberReaderImageLoader(gateway, downloadFiles, authCall)
+    val previewImageLoader = rememberReaderImageLoader(deps.gateway, deps.downloadFiles, deps.authCall)
     // 页面级状态编排（登录态、快照、进页装载、预览取图、下载/复制/分享、收藏与关注）与 COUI 详情页共用一份
     val scaffold = rememberAlbumDetailScaffoldState(
         albumId = albumId,
         initialTitle = initialTitle,
         initialCoverUrl = initialCoverUrl,
         snackbarHostState = snackbarHostState,
-        gateway = gateway,
-        routes = routes,
-        authCall = authCall,
-        history = history,
-        account = account,
-        sessionCache = sessionCache,
-        downloadManager = downloadManager,
+        deps = deps,
         onOpenLogin = nav::login,
     )
     val stateHolder = scaffold.stateHolder
@@ -204,7 +187,7 @@ internal fun AlbumDetailScreen(
                 loggedIn = user != null,
                 favorited = uiState.favorited,
                 favoriteBusy = uiState.favoriteBusy,
-                liked = sessionCache.engagement.likedOf(albumId) ?: uiState.liked,
+                liked = deps.sessionCache.engagement.likedOf(albumId) ?: uiState.liked,
                 likeBusy = uiState.likeBusy,
                 tracking = uiState.tracking,
                 trackingBusy = uiState.trackingBusy,
@@ -572,14 +555,12 @@ internal fun AlbumDetailScreen(
                                 summary = "默认收藏夹",
                                 onClick = { stateHolder.pickFolder("0") },
                             )
-                            uiState.folders.entries
-                                .filter { it.key != "0" }
-                                .forEach { (id, name) ->
-                                    BasicComponent(
-                                        title = name,
-                                        onClick = { stateHolder.pickFolder(id) },
-                                    )
-                                }
+                            favoriteMovableFolders(favoriteFolderOptions(uiState.folders)).forEach { option ->
+                                BasicComponent(
+                                    title = option.name,
+                                    onClick = { stateHolder.pickFolder(option.id.toString()) },
+                                )
+                            }
                         }
                         if (uiState.favorited) {
                             // 水平内边距由抽屉自带，这里只补垂直间距

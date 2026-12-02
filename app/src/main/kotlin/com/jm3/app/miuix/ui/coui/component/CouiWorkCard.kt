@@ -146,12 +146,19 @@ fun CouiWorkCover(
     modifier: Modifier = Modifier,
     albumId: String? = null,
     title: String? = null,
+    heroSourceKey: Any? = null,
     contentDescription: String? = null,
     shape: Shape = couiWorkCardShape(),
 ) {
     val corner = LocalSkin.current.shapes.cardCorner
     val heroModifier = if (albumId != null && url != null) {
-        Modifier.albumHeroCover(albumId = albumId, url = url, title = title, cornerDp = corner.value)
+        Modifier.albumHeroCover(
+            albumId = albumId,
+            url = url,
+            title = title,
+            cornerDp = corner.value,
+            sourceKey = heroSourceKey,
+        )
     } else {
         Modifier
     }
@@ -311,6 +318,7 @@ fun CouiWorkGridCard(
     val interaction = remember { MutableInteractionSource() }
     val heroHost = LocalAlbumHeroHost.current
     val cornerDp = LocalSkin.current.shapes.cardCorner.value
+    val heroSourceKey = remember { Any() }
     // 分类挪出副标题行：正文列只有 80dp，作者与分类挤同一行时作者会被截到只剩一两个字
     val labels = remember(subtitle, category) { couiWorkGridLabels(subtitle, category) }
     val isDark = CouiTheme.isDark
@@ -339,7 +347,9 @@ fun CouiWorkGridCard(
                 indication = null,
                 role = Role.Button,
             ) {
-                if (enableHero && albumId != null) heroHost?.startForward(albumId, coverUrl, cornerDp, title)
+                if (enableHero && albumId != null) {
+                    heroHost?.startForward(albumId, coverUrl, cornerDp, title, sourceKey = heroSourceKey)
+                }
                 onClick()
             },
     ) {
@@ -352,6 +362,7 @@ fun CouiWorkGridCard(
                 url = coverUrl,
                 albumId = if (enableHero) albumId else null,
                 title = title,
+                heroSourceKey = heroSourceKey,
                 contentDescription = coverContentDescription,
                 shape = RectangleShape,
                 modifier = Modifier.fillMaxWidth().aspectRatio(CouiWorkCardTokens.CoverAspect),
@@ -400,6 +411,7 @@ fun CouiWorkRowCard(
     val interaction = remember { MutableInteractionSource() }
     val heroHost = LocalAlbumHeroHost.current
     val cornerDp = LocalSkin.current.shapes.cardCorner.value
+    val heroSourceKey = remember { Any() }
     val isDark = CouiTheme.isDark
     val border = remember(isDark) { couiCardBorder(isDark) }
     CouiPressHapticEffect(interaction)
@@ -424,7 +436,7 @@ fun CouiWorkRowCard(
                 indication = null,
                 role = Role.Button,
             ) {
-                if (albumId != null) heroHost?.startForward(albumId, coverUrl, cornerDp, title)
+                if (albumId != null) heroHost?.startForward(albumId, coverUrl, cornerDp, title, sourceKey = heroSourceKey)
                 onClick()
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -434,6 +446,7 @@ fun CouiWorkRowCard(
             url = coverUrl,
             albumId = albumId,
             title = title,
+            heroSourceKey = heroSourceKey,
             contentDescription = coverContentDescription,
             shape = shape,
             modifier = Modifier

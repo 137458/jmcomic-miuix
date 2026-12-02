@@ -159,6 +159,21 @@ internal fun favoriteCurrentFolderName(options: List<FavoriteFolderOption>, fold
 internal fun favoriteMovableFolders(options: List<FavoriteFolderOption>): List<FavoriteFolderOption> =
     options.filter { it.id != FAVORITE_FOLDER_ALL_ID }
 
+/** 将收藏夹名册按数字 id 归一化并去重保序（保留 `"0"` 默认项，排除 `"00"` 与非数字脏键）。 */
+internal fun normalizeFavoriteFolders(folders: Map<String, String>): Map<String, String> {
+    if (folders.isEmpty()) return emptyMap()
+    val result = linkedMapOf<String, String>()
+    val allLabel = folders[FAVORITE_FOLDER_ALL_ID.toString()]
+        ?: folders.entries.firstOrNull { it.key.toIntOrNull() == FAVORITE_FOLDER_ALL_ID }?.value
+    if (allLabel != null) {
+        result[FAVORITE_FOLDER_ALL_ID.toString()] = allLabel
+    }
+    favoriteMovableFolders(favoriteFolderOptions(folders)).forEach { option ->
+        result[option.id.toString()] = option.name
+    }
+    return result
+}
+
 /** 换上一页带回的名册：空名册不覆盖已有映射（两皮肤旧实现都这么写）。 */
 internal fun favoriteFoldersAfter(current: Map<String, String>, next: Map<String, String>): Map<String, String> =
     if (next.isNotEmpty()) next else current

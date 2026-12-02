@@ -44,7 +44,7 @@ import com.jm3.app.miuix.ui.CommentItemNullableSaver
 import com.jm3.app.miuix.ui.GlassSnackbarHost
 import com.jm3.app.miuix.ui.LocalWideLayout
 import com.jm3.app.miuix.ui.ReaderVolumeKeys
-import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
+import com.jm3.app.miuix.ui.rememberRetainedTarget
 import com.jm3.app.miuix.ui.notifyAction
 import com.jm3.app.miuix.ui.readerScreenDecodeSize
 import com.jm3.app.miuix.ui.readerSpreadPageDecodeSize

@@ -76,7 +76,7 @@ import com.jm3.app.miuix.ui.coui.component.CouiWorkGridCard
 import com.jm3.app.miuix.ui.coui.component.couiDestructiveConfirmAction
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
 import com.jm3.app.miuix.ui.coui.component.couiPressable
-import com.jm3.app.miuix.ui.coui.component.rememberRetainedTarget
+import com.jm3.app.miuix.ui.rememberRetainedTarget
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
 import com.jm3.app.miuix.ui.favorites.FAVORITE_ADD_CONFIRM
@@ -550,8 +550,7 @@ internal fun CouiFavoritesScreen(
                         )
                     }
                 } else {
-                    val distinctFolders = movableFolders.distinctBy { it.id }
-                    val moveChoiceItems = distinctFolders.map { folder ->
+                    val moveChoiceItems = movableFolders.map { folder ->
                         CouiSingleChoiceItem(
                             value = folder.id,
                             text = folder.name.ifBlank { "未命名收藏夹" },
@@ -568,7 +567,7 @@ internal fun CouiFavoritesScreen(
                         items = moveChoiceItems,
                         selectedValue = null,
                         onItemSelected = { folderId ->
-                            val folder = distinctFolders.firstOrNull { it.id == folderId } ?: return@SingleChoiceDialog
+                            val folder = movableFolders.firstOrNull { it.id == folderId } ?: return@SingleChoiceDialog
                             if (!moveOps.busy) state.moveToFolder(folder.id, folder.name)
                         },
                         onDismissRequest = { state.dismissMove() },

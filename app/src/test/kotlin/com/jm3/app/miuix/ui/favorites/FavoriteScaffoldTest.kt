@@ -508,4 +508,27 @@ class FavoriteScaffoldTest {
             options,
         )
     }
+
+    @Test
+    fun `normalizeFavoriteFolders 归一数字键并排除00与非数字脏键`() {
+        val normalized = normalizeFavoriteFolders(
+            linkedMapOf(
+                "0" to "默认全部",
+                "00" to "脏零",
+                "01" to "首选",
+                "1" to "重复",
+                "bad" to "脏键",
+                "02" to "次选",
+            ),
+        )
+        assertEquals(
+            linkedMapOf(
+                "0" to "默认全部",
+                "1" to "首选",
+                "2" to "次选",
+            ),
+            normalized,
+        )
+        assertEquals(emptyMap(), normalizeFavoriteFolders(emptyMap()))
+    }
 }
