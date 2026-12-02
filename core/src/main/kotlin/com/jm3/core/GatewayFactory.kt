@@ -40,7 +40,7 @@ object GatewayFactory {
         onPoolRefreshed: (List<String>) -> Unit = {},
     ): Jm3Gateway {
         val custom = Domains.normalize(apiDomains)
-        val selected = CoverLocator.hostOf(selectedDomain).takeIf { it.isNotEmpty() }
+        val selected = Domains.normalizeSingle(selectedDomain)
         val pool = startupDomainPool(custom, Domains.normalize(cachedDomains), selected)
         val closed = AtomicBoolean(false)
         val cancelRefresh = AtomicReference<(() -> Unit)?>(null)
@@ -58,7 +58,7 @@ object GatewayFactory {
                     // 跑完记住这次的池，下次冷启动就能零等待。
                     val client = JmApiClient(config, context.client, context.cookieManager, context.domainManager)
                     client.initializeAsync().whenComplete { _, _ ->
-                        if (!closed.get()) persistDomainPool(client, custom, onPoolRefreshed)
+                        if (!closed.get()) persistDomainPool(client, onPoolRefreshed)
                     }
                     client
                 } else {
@@ -76,7 +76,9 @@ object GatewayFactory {
                             onPoolRefreshed = onPoolRefreshed,
                             selectedDomain = selected,
                         )
-                        if (closed.get()) cancel() else cancelRefresh.set(cancel)
+                        // 先发布句柄再核对 closed，避免 onClose 并发早于 set 执行导致调度器泄漏。
+                        cancelRefresh.set(cancel)
+                        if (closed.get()) cancelRefresh.getAndSet(null)?.invoke()
                     }
                     client
                 }
@@ -85,6 +87,7 @@ object GatewayFactory {
                 closed.set(true)
                 cancelRefresh.getAndSet(null)?.invoke()
             },
+            customDomains = custom,
         )
     }
 }

@@ -141,7 +141,7 @@ internal fun refreshDomainPool(
     if (alive.isEmpty()) return null
     val nextPool = Domains.normalize(pinned + alive)
     manager.updateDomains(nextPool)
-    val officialSet = official.toSet()
+    val officialSet = Domains.normalize(official).toSet()
     val officialAlive = alive.filter { it in officialSet }
     if (officialAlive.isNotEmpty()) onOfficialRefreshed(officialAlive)
     return nextPool
@@ -171,12 +171,11 @@ internal fun probeDomainPool(candidate: List<String>, probe: DomainProbe): List<
  */
 internal fun persistDomainPool(
     client: AbstractJmClient,
-    custom: List<String>,
     onPoolRefreshed: (List<String>) -> Unit,
 ) {
     runCatching {
         val manager = domainManagerOf(client) ?: return
-        val pool = Domains.normalize(custom + manager.domains.toList())
+        val pool = Domains.normalize(manager.domains.toList())
         if (pool.isNotEmpty()) onPoolRefreshed(pool)
     }.onFailure { failure ->
         Jm3Log.warn(TAG, "落盘线路池失败（" + failure.javaClass.name + "），相关能力降级")

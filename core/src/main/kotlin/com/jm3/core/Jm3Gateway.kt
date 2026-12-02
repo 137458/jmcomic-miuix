@@ -39,6 +39,7 @@ import com.jm3.core.settings.Domains
 import io.github.jukomu.jmcomic.api.enums.ForumMode
 import io.github.jukomu.jmcomic.api.model.ForumQuery
 import io.github.jukomu.jmcomic.api.model.JmFavoritePage
+import io.github.jukomu.jmcomic.api.model.JmUserInfo
 import io.github.jukomu.jmcomic.core.JmComic
 import io.github.jukomu.jmcomic.core.client.AbstractJmClient
 import io.github.jukomu.jmcomic.core.client.impl.JmApiClient
@@ -273,6 +274,7 @@ class Jm3GatewayImpl internal constructor(
     private val bridge: LibraryBridge = ReflectiveLibraryBridge,
     private val onClose: () -> Unit = {},
     private val comicReadInvoker: (JmApiClient, String) -> Unit = { apiClient, id -> apiClient.getComicRead(id) },
+    private val loginInvoker: (JmApiClient, String, String) -> JmUserInfo = { apiClient, u, p -> apiClient.login(u, p) },
 ) : Jm3Gateway {
 
     private val client: JmApiClient by lazy(clientProvider)
@@ -306,6 +308,8 @@ class Jm3GatewayImpl internal constructor(
         internal fun production(
             clientProvider: () -> JmApiClient,
             onClose: () -> Unit,
+            customDomains: List<String> = emptyList(),
+            fetchOfficial: () -> List<String> = { officialApiDomains() },
         ): Jm3GatewayImpl {
             val lazyClient = lazy(clientProvider)
             return Jm3GatewayImpl(
@@ -313,7 +317,13 @@ class Jm3GatewayImpl internal constructor(
                 domainControlsProvider = {
                     // v1.1.12 的 JmApiClient 派生自 AbstractJmClient（字节码已核实），域名能力挂在其 domainManager 上；
                     // 若库版本漂移导致该前提不成立，就交出空能力，网关整体降级而不是让调用方收到异常。
-                    (lazyClient.value as? AbstractJmClient)?.let(::LibraryDomainControls)
+                    (lazyClient.value as? AbstractJmClient)?.let { client ->
+                        LibraryDomainControls(
+                            client = client,
+                            customDomains = customDomains,
+                            fetchOfficial = fetchOfficial,
+                        )
+                    }
                 },
                 onClose = onClose,
             )
@@ -409,10 +419,12 @@ class Jm3GatewayImpl internal constructor(
         runCatching { client.getAlbumCoverUrl(albumId, size) }.getOrNull()
 
     override fun login(username: String, password: String): Jm3Session {
-        val info = client.login(username, password)
+        val info = loginInvoker(client, username, password)
         val session = Jm3Session(user = info.toUser(), cookies = currentCookies())
-        // login() 会将重定向域名写入 loginHost；复位为占位符以维持自动选路与故障转移。
+        // login() 会将重定向域名写入 loginHost；复位为占位符以维持自动选路与故障转移，
+        // 并立即把刚拿到的 Cookie 广播到全部候选域与兜底镜像，避免切域后丢登录态。
         bridge.resetLoginHost(client)
+        if (session.cookies.isNotEmpty()) restoreSession(session)
         return session
     }
 
@@ -665,7 +677,11 @@ internal fun claimTaskFailure(payload: Map<*, *>): String? {
 }
 
 /** [DomainControls] 的生产实现：直接委托库客户端。 */
-private class LibraryDomainControls(private val client: AbstractJmClient) : DomainControls {
+private class LibraryDomainControls(
+    private val client: AbstractJmClient,
+    private val customDomains: List<String> = emptyList(),
+    private val fetchOfficial: () -> List<String> = { officialApiDomains() },
+) : DomainControls {
 
     override fun usedDomain(): String? {
         val explicit = client.usedDomain?.takeIf { it.isNotBlank() }
@@ -687,7 +703,22 @@ private class LibraryDomainControls(private val client: AbstractJmClient) : Doma
         CoverLocator.of(client.getAlbumCoverUrl(COVER_PROBE_ALBUM_ID, "_3x4")).host
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    override fun domainLatency(): Map<String, Int> = client.domainLatency.orEmpty()
+    override fun domainLatency(): Map<String, Int> {
+        val manager = domainManagerOf(client)
+        if (manager != null) {
+            val current = Domains.normalize(manager.domains.toList())
+            if (current.isEmpty()) {
+                val seeded = Domains.normalize(
+                    customDomains + runCatching { fetchOfficial() }.getOrDefault(emptyList()),
+                )
+                if (seeded.isNotEmpty()) primeDomainManager(manager, seeded)
+            } else if (customDomains.any { it !in current }) {
+                // 上次后台刷新探活偶发超时可能临时剔除了自定义域名，按需测速前补回候选列表。
+                manager.updateDomains(Domains.normalize(customDomains + current))
+            }
+        }
+        return client.domainLatency.orEmpty()
+    }
 
     override fun reprobeDomains() = client.reprobeDomains()
 

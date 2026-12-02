@@ -46,4 +46,12 @@ class DomainsTest {
             Domains.normalize(listOf("HTTPS://a.example:443/api", ".b.example/")),
         )
     }
+
+    @Test
+    fun 过滤包含空格或中文或非法字符的无效域名() {
+        assertEquals(
+            listOf("valid.example", "sub.valid-1.org"),
+            Domains.normalize(listOf("bad host.com", "中文域名.com", "valid.example", "bad<host>.com", "sub.valid-1.org")),
+        )
+    }
 }

@@ -152,6 +152,23 @@ class CustomDomainPoolTest {
     }
 
     @Test
+    fun `拉表返回未归一化官方域名时仍能正确触发官方缓存落盘`() {
+        val manager = JmDomainManager(listOf("old.example"))
+        val persisted = mutableListOf<List<String>>()
+
+        val pool = refreshDomainPool(
+            manager = manager,
+            custom = listOf("custom.example"),
+            fetchOfficial = { listOf(" https://official.example/ ") },
+            probe = { candidate -> candidate },
+            onOfficialRefreshed = { persisted += it },
+        )
+
+        assertEquals(listOf("custom.example", "official.example", "old.example"), pool)
+        assertEquals(listOf(listOf("official.example")), persisted)
+    }
+
+    @Test
     fun `全部探不通时不动现有池`() {
         val manager = JmDomainManager(listOf("old.example"))
 
@@ -205,6 +222,21 @@ class CustomDomainPoolTest {
     }
 
     @Test
+    fun `persistDomainPool 仅落盘管理器中的域名`() {
+        val config = io.github.jukomu.jmcomic.core.config.JmConfiguration.Builder().build()
+        val context = io.github.jukomu.jmcomic.core.net.OkHttpBuilder.build(config)
+        primeDomainManager(context.domainManager, listOf("official-a.example", "https://official-b.example/"))
+        val client = io.github.jukomu.jmcomic.core.client.impl.JmApiClient(
+            config, context.client, context.cookieManager, context.domainManager,
+        )
+        val persisted = mutableListOf<List<String>>()
+
+        persistDomainPool(client) { persisted += it }
+
+        assertEquals(listOf(listOf("official-a.example", "official-b.example")), persisted)
+    }
+
+    @Test
     fun `后台刷新与落盘失败时通过 Jm3Log 记录警告而不吞异常`() {
         val originalSink = Jm3Log.sink
         val warnings = mutableListOf<String>()
@@ -233,7 +265,6 @@ class CustomDomainPoolTest {
 
             persistDomainPool(
                 client = client,
-                custom = listOf("a.example"),
                 onPoolRefreshed = { throw IllegalArgumentException("persist failed") },
             )
 

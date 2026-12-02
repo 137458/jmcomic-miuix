@@ -1,8 +1,9 @@
 package com.jm3.core.settings
 
 import com.jm3.core.CoverLocator
+import okhttp3.HttpUrl
 
-/** 线路域名归一化：去空白项、去协议头、去尾部斜杠、同项去重保序；取值口径与 [CoverLocator.hostOf] 同一份。 */
+/** 线路域名归一化：去空白项、去协议头、去尾部斜杠、校验合法 host、同项去重保序。 */
 object Domains {
 
     /**
@@ -12,10 +13,26 @@ object Domains {
      */
     val FALLBACK_MIRRORS: List<String> = listOf("18comic.vip", "18comic.org")
 
+    /**
+     * 单条线路域名归一化与合法 host 校验：
+     * 经过 [CoverLocator.hostOf] 去协议/路径/端口/前导点后，要求仅含合法 ASCII 域名字符且可通过 OkHttp [HttpUrl] 校验，
+     * 防止含空格、中文或非法符号的输入导致底层 `domainLatency()` 整轮抛出 `IllegalArgumentException`。
+     */
+    fun normalizeSingle(raw: String?): String? {
+        val host = CoverLocator.hostOf(raw)
+        if (host.isEmpty()) return null
+        if (!host.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '.' || it == '-' }) {
+            return null
+        }
+        val valid = runCatching {
+            HttpUrl.Builder().scheme("https").host(host).build().host.isNotEmpty()
+        }.getOrDefault(false)
+        return if (valid) host else null
+    }
+
     fun normalize(raw: List<String>): List<String> =
         raw.asSequence()
-            .map { CoverLocator.hostOf(it) }
-            .filter { it.isNotEmpty() }
+            .mapNotNull(::normalizeSingle)
             .distinct()
             .toList()
 

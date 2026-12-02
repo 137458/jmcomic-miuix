@@ -230,4 +230,31 @@ class LibraryBridgeRoutingTest {
 
         assertEquals("jm-placeholder.domain.com", field.get(client))
     }
+
+    @Test
+    fun `login 在复位 loginHost 后将拿到的 Cookie 广播到全部候选域与兜底镜像`() {
+        val bridge = FakeBridge().apply {
+            cookieStoreResult = listOf(cookie)
+        }
+        val client = libraryClient()
+        val gw = Jm3GatewayImpl(
+            clientProvider = { client },
+            domainControlsProvider = { FakeDomainControls(listOf("a.example", "b.example")) },
+            bridge = bridge,
+            loginInvoker = { _, _, _ ->
+                io.github.jukomu.jmcomic.api.model.JmUserInfo(
+                    "1", "u", null, false, null, null, null, null,
+                    0, 0, 1, null, 0L, 0L, 0.0, 100,
+                )
+            },
+        )
+
+        val session = gw.login("u", "p")
+
+        assertEquals("u", session.user.username)
+        val (forwarded, domains) = bridge.restored ?: error("login 后未广播 Cookie")
+        assertEquals(listOf(cookie.copy(domain = "18comic.vip")), forwarded.cookies)
+        assertTrue("a.example" in domains && "b.example" in domains)
+        assertTrue("18comic.vip" in domains && "18comic.org" in domains)
+    }
 }
