@@ -27,7 +27,7 @@
 
 组装根只按启动顺序装配六个域，不向屏幕暴露转发属性：
 
-- `ApiDomain`（`data/ApiDomain.kt:27`）：网关实例、线路池缓存、切换锁。会话迁移由 `SessionDomain.applyDomains`（`data/SessionDomain.kt:43`）挂接。
+- `ApiDomain`（`data/ApiDomain.kt:29`）：网关实例、线路池缓存、切换锁。会话迁移由 `SessionDomain.applyDomains`（`data/SessionDomain.kt:43`）挂接。
 - `SessionDomain`（`data/SessionDomain.kt:16`）：账号、带启动闸门的 `AuthCall`、未读角标、凭据存储。
 - `SettingsDomain`（`data/SettingsDomain.kt:19`）：设置仓库、全局分页模式状态。
 - `LibraryDomain`（`data/LibraryDomain.kt:18`）：唯一 Room 库 `jm3.db`（`:24`），提供历史仓库与下载台账存储。
@@ -44,28 +44,29 @@
 - 四个写口里只有 `selectPaginationMode` 额外调 `sessionCache.forgetPages()`（`:135`）。只有它改变分页语义；其余三项照抄会白清缓存。
 - 读面按关心点切窄：只要线路信息用 `routes`（`:71`），只要图片域名或封面地址用 `images`（`:75`）。两者均由网关对象转发。
 - `Jm3Graph` 成员只允许以下位置读取，且读取处禁止写编排：
-    - `Jm3Application`（`Jm3App.kt:150` 与启动读盘段 `:417-428`、`:440`、`:518`）
+    - `Jm3Application`（`Jm3App.kt:150` 与启动读盘段 `:454-465`、`:477`、`:558`）
     - `MainActivity`（`MainActivity.kt:29`、`:54`、`:58`、`:79`）
-    - `DownloadService`（`data/download/DownloadService.kt:95`、`:147`、`:177`、`:184-185`、`:214`）
-    - 装配处 `ScreenDeps(...)`（`Jm3App.kt:341-350`）
+    - `DownloadService`（`data/download/DownloadService.kt:118`、`:168`、`:199`、`:206-207`、`:236`）
+    - 装配处 `ScreenDeps(...)`（`Jm3App.kt:375-383`）
 
 ### 1.2 协程作用域与界面编排
 
 - 唯一长期协程作用域是 `appScope`（`Jm3App.kt:164`，`SupervisorJob() + Dispatchers.IO`）。禁止 `GlobalScope`。
 - `appScope` 现有用途限于以下场景，禁止承载界面状态：
     - 装配注入与 `ScreenDeps.appScope`
-    - `ApiDomain`（`:30`、`:131`）、`UpdateDomain`（`:16`、`:39`）
-    - `DownloadManager`（`:28`、`:57`、`:62`）、`DownloadService`（`:147`、`:177`、`:184`）
+    - `ApiDomain`（`Jm3App.kt:214`、`ApiDomain.kt:131`）、`UpdateDomain`（`:16`、`:39`）
+    - `DownloadManager`（`:28`、`:57`、`:62`）、`DownloadService`（`:168`、`:199`、`:206`）
     - `MainActivity.onStop`（`:79`）
     - 退出阅读器补记页码（`ui/ReaderEffects.kt:213`，作用域经 `ui/ReaderPages.kt:259` 传入，COUI 侧 `ui/coui/page/CouiReaderPages.kt:306`）
-    - 设置页偏好写盘（`ScreenDeps.kt:166-172`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:542`、`:571`、`:628`）
+    - 快速退出阅读页入口异步补记本地与云端观看历史（`ui/reader/ReaderEntryScaffold.kt:320`）
+    - 设置页偏好写盘（`ScreenDeps.kt:167-172`）、线路落盘与清库（`ui/settings/SettingsScaffold.kt:611`、`:651`、`:731`）
 - 偏好写盘必须挂进程作用域：退出设置页会取消 `rememberCoroutineScope`，内存态与 DataStore 会半途不一致。
 - 新增 `appScope` 用法须说明为何无法挂 `rememberCoroutineScope`。
 - 不引入 `ViewModel`。屏幕状态用 `remember` 与 `LaunchedEffect` 编排；状态复杂时抽纯 Kotlin 容器（如 `AlbumDetailStateHolder`）。
 - 路由目标只在 `AppRoutes`（`ui/route/AppRoutes.kt:15`）拼装。构造只收两个出口：`push`（`:16`）与 `replaceTop`（`:17`）。
-- 对外 24 个语义动作（`:19-69`），例 `album`（`:46`）、`reader`（`:49`）、`readerAt`（`:52`）、`nextChapter`（`:55`，同层替换）、`search`（`:69`）。表在 `Jm3App.kt:491-497` 构造一次（`remember(backStack)`）。
-- 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`（`ui/MainScreen.kt:87`、`ui/AlbumDetailScreen.kt:144`、`ui/coui/page/CouiMainScreen.kt:77`）。
-- `Jm3NavHost.kt:91` 起 23 个 `entry`，除登录与更新外，每个 entry 的两种皮肤各传一次 `nav = nav`；`ui/MainScreen.kt:241`、`:246`、`:251`、`:257` 再转发给四个页签。
+- 对外 23 个语义动作（`:19-68`），例 `album`（`:44`）、`reader`（`:47`）、`readerAt`（`:50`）、`nextChapter`（`:54`，同层替换）、`search`（`:68`）。表在 `Jm3App.kt:528` 构造一次（`remember(backStack)`）。
+- 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`（`ui/MainScreen.kt:87`、`ui/AlbumDetailScreen.kt:140`、`ui/coui/page/CouiMainScreen.kt:77`）。
+- `Jm3NavHost.kt:89` 起 22 个 `entry`（已将观看记录合并入 `Route.History`），除登录与更新外，每个 entry 的两种皮肤各传一次 `nav = nav`；`ui/MainScreen.kt` 再转发给四个页签。
 - 路由改名、加参数或把二级页改成同层替换，只改表内一行，屏幕零改动。
 - 网关调用一律经 `AuthCall.call`（`core/src/main/kotlin/com/jm3/core/session/AuthCall.kt:36`）。禁止屏幕自写 `withContext(Dispatchers.IO)` 调网关，禁止跳过启动闸门与统一失效回调。
 
@@ -127,39 +128,39 @@
 
 ### 2.1 网关接口与反射成员表
 
-- 网络唯一入口是 `Jm3Gateway`（`core/src/main/kotlin/com/jm3/core/Jm3Gateway.kt:82`），继承 `SessionAuth`（`SessionAuth.kt:14`）、`PhotoSource`（`download/PhotoSource.kt:14`）、`DomainRoutes`（`Jm3Gateway.kt:54`）与 `ImageAddressing`（`:74`）。所有方法均为阻塞调用，须运行在 IO 调度器。
+- 网络唯一入口是 `Jm3Gateway`（`core/src/main/kotlin/com/jm3/core/Jm3Gateway.kt:86`），继承 `SessionAuth`（`SessionAuth.kt:14`）、`PhotoSource`（`download/PhotoSource.kt:14`）、`DomainRoutes`（`Jm3Gateway.kt:55`）与 `ImageAddressing`（`:78`）。所有方法均为阻塞调用，须运行在 IO 调度器。
 - `AccountManager` 只依赖 `SessionAuth` 的 6 个鉴权方法；下载取页组件只依赖 `PhotoSource` 的 `photo`（`:17`）与 `imageBytes`（`:20`）。被测方只依赖它实际用到的面。
 - 测试替身禁止伪造整张网关：
     - `:core` 侧 `FakeSessionAuth`（`core/src/test/kotlin/com/jm3/core/FakeSessionAuth.kt:15`）只实现 6 个方法，未配置的 `login` 直接 `error(...)`（`:25-27`）
-    - `:app` 侧确需整张网关时用 `FakeGateway`（`app/src/test/kotlin/com/jm3/app/miuix/data/FakeGateway.kt:50`），62 个业务方法一律经 `unexpected`（`:60`）失败，只许 `close` 生效
+    - `:app` 侧确需整张网关时用 `FakeGateway`（`app/src/test/kotlin/com/jm3/app/miuix/data/FakeGateway.kt:50`），65 个业务方法一律经 `unexpected`（`:60`）失败，只许 `close` 生效
 - 禁止用反射代理按方法名字符串分派（改接口在编译期无反应），也禁止替身返回兜底假数据让误调静默通过。
 - 协议库 `io.github.jukomu.jmcomic` 只允许出现在 `:core` 主代码，经 `implementation(libs.jmcomic.api)`（`core/build.gradle.kts:18`）内部使用、不再对外暴露。禁止在 `:app` 直接实例化底层协议客户端。
 - `:core` 直用的 okhttp（`Cookie` / `HttpUrl`）由 `implementation(libs.okhttp)`（`core/build.gradle.kts:22-24`）显式声明，不吃 `jmcomic-core` 的传递依赖。
-- 唯一例外是 `jmcomic-android-support`（`app/build.gradle.kts:136-138`）：只提供 Android 侧 WebP 解码，不暴露协议类型。
+- 唯一例外是 `jmcomic-android-support`（`app/build.gradle.kts:137`）：只提供 Android 侧 WebP 解码，不暴露协议类型。
 - 异常归类收在 `:core`：`classifyFailure`（`core/src/main/kotlin/com/jm3/core/FailureKind.kt`）给出 `FailureKind`，`:app` 只挑文案（`app/src/main/kotlin/com/jm3/app/miuix/FailureCopy.kt`）。`:app` 主代码禁止出现协议库 import。
 - 反射成员表唯一登记处是 `LibraryReflection`（`core/src/main/kotlin/com/jm3/core/LibraryReflection.kt:35`）：成员名、字段/方法形状与所属类集中在 `members`（`:88-99`）共 10 条，其中 9 条属 `AbstractJmClient`（`:39`）、1 条属 `JmApiClient`（`:40`）。
 - 新增或删除成员只能改这张表，并同步 `LibraryReflectionTest`（`core/src/test/kotlin/com/jm3/core/LibraryReflectionTest.kt:31`、`:47-48`、`:52-54`）。
 - 解析与降级也收在同一处：`resolve`（`:102`）、`fieldOf`（`:108`）、`methodOf`（`:113`）、`member`（`:122`）、`invokeOrThrow`（`:129`，`InvocationTargetException` 原样上抛库内异常）、`invokeOrNull`（`:146`）。
 - 调用方只持成员句柄：
-    - `ReflectiveLibraryBridge`（`core/src/main/kotlin/com/jm3/core/LibraryBridge.kt:43`，读取点 `:47`、`:71`、`:82-83`、`:88-89`、`:96`、`:107`、`:113-114`、`:117-119`）
-    - `CustomDomainPool`（`core/src/main/kotlin/com/jm3/core/CustomDomainPool.kt:29`、`:33`、`:40`、`:42`）
+    - `ReflectiveLibraryBridge`（`core/src/main/kotlin/com/jm3/core/LibraryBridge.kt:42`，读取点 `:50`、`:77`、`:79`、`:91-92`、`:97-98`、`:105`、`:116`、`:122-123`、`:126`、`:128`）
+    - `CustomDomainPool`（`core/src/main/kotlin/com/jm3/core/CustomDomainPool.kt:31`、`:34`、`:38-39`、`:45`、`:47`）
 - 两者不得自行解析成员。
 - 反射成员缺失时须按契约降级，并由 `member` 经 `Jm3Log.warn` 记录成员名与异常类名（`LibraryReflection.kt:122`）。禁止打印 Cookie 或密码值。
 
 ### 2.2 线路切换与域名来源
 
-- 网关实例切换走 `ApiDomain.gatewayOverride`（`data/ApiDomain.kt:52`，双检读写在 `:60`、`:99`、`:104`）与 `GatewayFactory`（`core/src/main/kotlin/com/jm3/core/GatewayFactory.kt:17`）。
+- 网关实例切换走 `ApiDomain.gatewayOverride`（`data/ApiDomain.kt:53`，双检读写在 `:61`、`:100`、`:105`）与 `GatewayFactory`（`core/src/main/kotlin/com/jm3/core/GatewayFactory.kt:17`）。
 - 域名清洗一律经 `Domains`（`core/src/main/kotlin/com/jm3/core/settings/Domains.kt:6`）。禁止在屏幕硬编码 URL。
-- 线路可观测面收在 `DomainRoutes`（`Jm3Gateway.kt:54`）：暴露 `usedDomain`（`:56`）、`candidateDomains`（`:59`）、`domainsReady`（`:62`）、`domainLatency`（`:65`）与 `reprobeDomains`（`:68`）。网关侧五个 override 只做转发（`:526-536`），生产实现 `LibraryDomainControls`（`:659-686`）委托库客户端（自动模式下 `usedDomain` 读取已就绪的 `domainManager.bestDomain`，`candidateDomains` 直接读 `domainManager.domains` 不阻塞）。
+- 线路可观测面收在 `DomainRoutes`（`Jm3Gateway.kt:55`）：暴露 `usedDomain`（`:57`）、`candidateDomains`（`:60`）、`domainsReady`（`:63`）、`domainLatency`（`:66`）与 `reprobeDomains`（`:69`）。网关侧五个 override 只做转发（`:547-557`），生产实现 `LibraryDomainControls`（`:680` 起）委托库客户端（自动模式下 `usedDomain` 读取已就绪的 `domainManager.bestDomain`，`candidateDomains` 直接读 `domainManager.domains` 不阻塞）。
 - 屏幕经 `ScreenDeps.routes`（`ScreenDeps.kt:71`）读取，现有消费点集中在共享骨架：
-    - `ui/settings/SettingsScaffold.kt:471`、`:508-511`
+    - `ui/settings/SettingsScaffold.kt:408-410`、`:519`、`:569`、`:572`
+    - `ui/album/AlbumDetailScaffold.kt:247`、`:320`（双皮肤详情页统一传入 `routes` 消费 `usedDomain()`）
     - `ui/tasks/TasksScaffold.kt:376`、`:381`
     - `ui/shelf/ShelfScaffold.kt:183`、`:187`
     - `ui/CheckInLoadPolicy.kt:457`、`ui/reader/ReaderEntryScaffold.kt:143`
-- 禁止为读线路信息而持有整张网关。
-- 已知偏差：`ui/AlbumDetailScreen.kt:170` 与 `ui/coui/page/CouiAlbumDetailScreen.kt:253` 仍由屏幕直读网关线路。改动这两处时改走 `deps.routes`。
-- 图片域名与封面地址走 `ImageAddressing`（`Jm3Gateway.kt:74`，`coverUrl` `:76`、`imageHost` `:79`），屏幕经 `ScreenDeps.images`（`ScreenDeps.kt:75`）读取。禁止只为一个封面地址而持有整张网关。
-- 启动期域名只来自自定义线路与上次刷新落盘的官方 `DomainPoolCache`（绝不混入自定义域名，见 `CustomDomainPool.kt:132-134`）。官方线路表在 `DomainTable.kt` 运行时拉取解密；仅当两者皆空（如首次安装）时回退库内初始化链，完成后落盘。
+- 禁止为读线路信息而持有整张网关（此前详情页直读网关线路的偏差已消除）。
+- 图片域名与封面地址走 `ImageAddressing`（`Jm3Gateway.kt:78`，`coverUrl` `:80`、`imageHost` `:83`），屏幕经 `ScreenDeps.images`（`ScreenDeps.kt:75`）读取。禁止只为一个封面地址而持有整张网关。
+- 启动期域名只来自自定义线路与上次刷新落盘的官方 `DomainPoolCache`（绝不混入自定义域名，见 `CustomDomainPool.kt:172-183`）。官方线路表在 `DomainTable.kt` 运行时拉取解密；仅当两者皆空（如首次安装）时回退库内初始化链，完成后落盘。
 
 ### 2.3 图片缓存与超采样链路
 
@@ -194,8 +195,8 @@
 2. **单向模块依赖**：只允许 `:app` 依赖 `:core`（`app/build.gradle.kts:107`），禁止反向依赖。`:core` 保持 Java 17（`core/build.gradle.kts:13-14`），`:app` 用 Java 21（`app/build.gradle.kts:86-87`）。
 3. **SDK 坐标与传输安全矩阵**：固定 `compileSdkVersion("android-37.2")`（`app/build.gradle.kts:40`）、`minSdk = 31`（`:45`）、`targetSdk = 36`（`:46`）。下限受 `COUI-Kit 0.0.1-alpha20`（`>=37.1`）与 `Miuix 0.9.5-rc02`（`>=37.2`）元数据强制约束，调整前先核对依赖矩阵。
 4. **明文流量禁用**：`AndroidManifest.xml:25` 声明 `android:usesCleartextTraffic="false"`。应用内更新下载拒绝非 HTTPS 与 3xx 降级重定向（`UpdateDownloader.kt:337-338`、`:362-363`）。`data_extraction_rules.xml`（`AndroidManifest.xml:23`）排除敏感 DataStore 备份迁移。
-5. **Release 混淆与压缩**：`release` 强制开启 `isMinifyEnabled` 与 `isShrinkResources`（`app/build.gradle.kts:64-65`），规则维护于 `app/proguard-rules.pro`。新增反射式依赖必须实测 Release 包。
-6. **签名安全边界**：Release 签名从 `local.properties` 读取四键（`app/build.gradle.kts:12-17`、`:69`）。四键缺失时回退调试签名；四键齐全但 keystore 文件不存在时配置期直接抛 `GradleException`（`:24-30`）。密钥、口令与 Cookie 严禁入库。
+5. **Release 混淆与压缩**：`release` 强制开启 `isMinifyEnabled` 与 `isShrinkResources`（`app/build.gradle.kts:64-66`），规则维护于 `app/proguard-rules.pro`。新增反射式依赖必须实测 Release 包。
+6. **签名安全边界**：Release 签名从 `local.properties` 读取四键（`app/build.gradle.kts:11-30`、`:69`）。四键缺失时回退调试签名；四键齐全但 keystore 文件不存在时配置期直接抛 `GradleException`（`:26`）。密钥、口令与 Cookie 严禁入库。
 7. **Gradle 执行纪律**：Windows 固定用 `.\\gradlew.bat`，禁止传 `--offline`。同一工作树同时只允许一个 Gradle 构建进程，并行任务须串行化构建。
 8. **AGP 联动开关**：`gradle.properties:7`（`android.builtInKotlin=false`）与 `:9`（`android.newDsl=false`）在升级 AGP 或 KGP 时须成对检查。
 9. **仓库入库红线**：`.gitignore` 已忽略 `AGENTS.md`、`docs/`、`.scratch/`、`.screenshots/`、`.tools/`、`androidMain/`、`*.apk` 与 `local.properties`。内部调研、过程台账与本地工具产物严禁提交至 Git。
@@ -206,7 +207,7 @@
 
 ### 5.1 双皮肤组件边界
 
-- 皮肤按界面风格分工：HyperOS 用 `Miuix`，ColorOS 用 `COUI-Kit`（`io.github.itoseo:coui:0.0.1-alpha20`，`app/build.gradle.kts:133`，入口 `ui/coui/theme/CouiTheme.kt`）。禁止跨皮肤混用页面骨架与卡片组件。
+- 皮肤按界面风格分工：HyperOS 用 `Miuix`，ColorOS 用 `COUI-Kit`（`io.github.itoseo:coui:0.0.1-alpha20`，`app/build.gradle.kts:134`，入口 `ui/coui/theme/CouiTheme.kt`）。禁止跨皮肤混用页面骨架与卡片组件。
 - COUI 页面只允许从 Miuix 借图标组合件与 `SnackbarHostState` 等库内缺件，禁止全仓引入 `androidx.compose.material3`。
 - 两套皮肤的圆角与颜色统一取自 `LocalSkin`（`ui/skin/SkinTokens.kt:201`）：HyperOS 卡片圆角 `16 dp`、控件 `12 dp`（`:63-64`）；ColorOS 卡片圆角 `18 dp`、控件 `14 dp`（`:174-175`）。
 
@@ -229,7 +230,7 @@
 ### 5.3 阅读器手势与解码管线
 
 - **缩放态**只由当前页经 `isPageZoomed`（`ui/ReaderZoomLogic.kt:13`）回写，翻页后自动复位。
-- 横向 `HorizontalPager` 恒挂 `.pagerGestureOverride(pagerState, enabled = !pageZoomed)`（`ui/ReaderPageHost.kt:99`、`ui/coui/page/CouiReaderPageContent.kt:107`），保证放大平移时不触发翻页。
+- 横向 `HorizontalPager` 恒挂 `.pagerGestureOverride(pagerState, flingBehavior, enabled = !pageZoomed)`（`ui/ReaderPageHost.kt:106`、`ui/coui/page/CouiReaderPageContent.kt:114`），保证放大平移时不触发翻页。
 - **放大贴边翻页**由 `collectHorizontalEdgeDrag`（`reader/ReaderEdgeDrag.kt:18`）采集：在 `PointerEventPass.Initial`（`reader/ReaderEdgeDrag.kt:27`）取原始位移，多指直接退出（`:29`），交由 `EdgeDragTracker`（`ReaderZoomLogic.kt:58`）与 `decideEdgePageTurn`（`:23`）判定。
 - 松手后等 `EDGE_CONFIRM_DELAY_MS = 120L`（`ui/ReaderZoomLogic.kt:46`）复核内容静止，判定下沉至 `reader/ReaderEdgeConfirm.kt` 的 `edgeDragStillPinned`；通过后再经 `ReaderActions.turnPage` 弹性翻页。
 - 两皮肤逐字重复的编排收在 `reader` 包：
@@ -250,11 +251,11 @@
 
 ### 5.4 动效、共享元素与大屏窗口
 
-- **封面骨架**只挂载于 `AlbumCoverImage`（`ui/AlbumHero.kt:387`），外部卡片不再重复套用骨架修饰符。
+- **封面骨架**只挂载于 `AlbumCoverImage`（`ui/AlbumHero.kt:505`），外部卡片不再重复套用骨架修饰符。
 - **沉浸式**由 `MainActivity.kt:27` 开启，`MainActivity.kt:84` 把音量键分发给 `ReaderVolumeKeys`（`ui/ReaderScreen.kt:29`）。
 - 长图缩放覆盖层打开时，音量键**不消费并返回 `false`**，按键交回系统（`ui/ReaderEffects.kt:246-248`；COUI 策略 `ui/coui/page/CouiReaderLogic.kt:150-154` 的 `couiShouldHandleReaderVolumeKey` 同时要求无覆盖层、无弹窗）。禁止把覆盖层态写成消费。
 - 销毁时须校验回调归属后再置空（`ReaderEffects.kt:260-263`、`ui/coui/page/CouiReaderPages.kt:562`）。
-- **共享元素飞行**：列表与相关作品侧挂 `.albumHeroCover`（`AlbumHero.kt:556`），详情侧挂 `.albumHeroHeader`（`:660`）。列表卡片圆角读 `LocalSkin.current.shapes.cardCorner`，COUI 详情相关推荐封面读 `LocalSkin.current.shapes.controlCorner`；行卡缩略图 `HERO_THUMB_CORNER_DP = 8f`（`:443`），角标 `HERO_BADGE_CORNER_DP = 6f`（`:446`）。
+- **共享元素飞行**：列表与相关作品侧挂 `.albumHeroCover`（`AlbumHero.kt:631`），详情侧挂 `.albumHeroHeader`（`:752`）。列表卡片圆角读 `LocalSkin.current.shapes.cardCorner`，COUI 详情相关推荐封面读 `LocalSkin.current.shapes.controlCorner`；行卡缩略图 `HERO_THUMB_CORNER_DP = 8f`（`:518`），角标 `HERO_BADGE_CORNER_DP = 6f`（`:521`）。
 - 存在共享封面飞行（`heroHost.detailUsesHero` 为真）时，详情路由转场固定为纯 alpha 渐变（`albumDetailTransitionFor` / `AlbumDetailAdaptiveTransition`，`Jm3App.kt`），禁止改为水平位移动画；无共享封面可飞（如评论区作品文字链接、未加载完封面）时，退化为常规侧滑转场（`subPageTransition ?: NavTransitions.MiuixDefault`）。
 - **窗口尺寸**统一读 `rememberWindowDpSize()`（`ui/AdaptiveLayout.kt:76`），整数断点用 `Dp.toLayoutDpInt()`（`:83`）向下取整。禁止使用 `Configuration.screenWidthDp`。
 - 大屏阈值集中于 `WideLayoutPolicy`（`core/src/main/kotlin/com/jm3/core/layout/WideLayoutPolicy.kt:22`）：中屏 `600 dp`（`:25`）、大屏 `840 dp`（`:28`）、中屏正文列上限 `720 dp`（`:45`）、大屏正文列上限 `1,120 dp`（`:53`）、详情双栏条件（`:56`、`:59`、`:62`）、侧栏宽高双条件（`:78`）。行卡两列与网格列数均从此处派生。
@@ -301,26 +302,27 @@
 
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
-- **`:core`**：80 个测试类 / 757 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：142 个测试类 / 1,227 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：222 个测试类 / 1,984 个用例，0 失败、0 跳过（222 个 `TEST-*.xml` 与 1,984 个 `@Test` 逐一对齐）。
+- **`:core`**：80 个测试类 / 776 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
+- **`:app`**：142 个测试类 / 1,248 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：222 个测试类 / 2,024 个用例，0 失败、0 跳过（222 个 `TEST-*.xml` 与实测用例总数逐一对齐）。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest`、`WeekScaffoldTest`。
 
 规模靠前的骨架测试：
 
-- `FavoriteScaffoldTest`（42）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
+- `FavoriteScaffoldTest`（43）、`TasksScaffoldTest`（26）、`SearchScaffoldTest`（24）
 - `ForumScaffoldTest`（23）、`BrowseScaffoldTest`（22）、`MainScaffoldTest`（22）
 - `NotificationsScaffoldTest`（21）、`HistoryScaffoldTest`（20）、`TrackingScaffoldTest`（19）
-- `WeekScaffoldTest`（19）、`MineScaffoldTest`（18）、`SettingsSectionsTest`（18）
-- `UpdateScaffoldTest`（17）、`ShelfScaffoldTest`（17）
+- `WeekScaffoldTest`（19）、`MineScaffoldTest`（18）、`WatchHistoryScaffoldTest`（18）
+- `SettingsSectionsTest`（18）、`AlbumDetailScaffoldTest`（17）、`UpdateScaffoldTest`（17）
+- `ShelfScaffoldTest`（17）、`SettingsScaffoldTest`（16）
 
 典型纯逻辑测试：
 
-- `AccountManagerTest`（39）、`AlbumHeroLogicTest`（31）、`ReaderPageLogicTest`（31）
-- `CheckInLoadPolicyTest`（30）、`MappersTest`（29）、`ReaderProgressCodecTest`（27）
-- `AlbumHeroHostTest`（26）、`CouiWorkCardLayoutTest`（26）、`PagedFeedTest`（22）
-- `ReaderZoomLogicTest`（22）、`DownloadQueueTest`（22）、`SessionListLoaderTest`（22）
+- `AccountManagerTest`（39）、`AlbumHeroHostTest`（33）、`AlbumHeroLogicTest`（31）
+- `ReaderPageLogicTest`（31）、`CheckInLoadPolicyTest`（30）、`MappersTest`（30）
+- `ReaderProgressCodecTest`（27）、`CouiWorkCardLayoutTest`（26）、`DownloadQueueTest`（23）
+- `PagedFeedTest`（22）、`ReaderZoomLogicTest`（22）、`SessionListLoaderTest`（22）
 - `PagingBehaviorTest`（21）、`CouiFeedPolicyTest`（21）、`SessionCacheTest`（15）
 
 ### 6.4 核心边界测试清单
@@ -362,7 +364,7 @@
     - 页码计划与跳页冻结 → `ReaderPagePlanTest`（12）
     - 恢复时序与写盘闸门 → `ReaderSessionTest`（13）；预取步进 → `ReaderPrefetchTest`
     - 进度编解码 → `ReaderProgressCodecTest`（27）
-    - 共享元素几何、宿主状态机与缓存尺寸 → `AlbumHeroLogicTest`（31）、`AlbumHeroHostTest`（26）、`AlbumHeroStateMachineTest`（13）、`AlbumHeroCoverSizeTest`（4）
+    - 共享元素几何、宿主状态机与缓存尺寸 → `AlbumHeroLogicTest`（31）、`AlbumHeroHostTest`（33）、`AlbumHeroStateMachineTest`（13）、`AlbumHeroCoverSizeTest`（4）
     - 详情状态容器 → `AlbumDetailStateHolderTest`（17）
     - 加载结局翻译与两钩子分支 → `ScreenLoadPlanTest`（6）、`ListOutcomeTest`、`NovelActionNoticeTest`
     - 签到策略 → `CheckInLoadPolicyTest`（30）
@@ -380,16 +382,16 @@
 与以下决策冲突的改动，必须先更新决策再动代码，禁止暗中绕过。
 
 1. **缩放选用 `telephoto`**：`me.saket.telephoto:zoomable-image-coil3:0.19.0`（`gradle/libs.versions.toml:19`、`:33`）同时提供分块超采样与缩放感知解码，避免放大模糊。
-2. **手势让渡显式关闭翻页拦截**：Miuix `PagerSwipeNode` 在 `Initial` 阶段判消费，`telephoto` 在 `Main` 阶段消费。故横向 `HorizontalPager` 恒挂 `.pagerGestureOverride(pagerState, enabled = !pageZoomed)`（`ui/ReaderPageHost.kt:99`、`ui/coui/page/CouiReaderPageContent.kt:107`），防止平移与翻页同时触发。
+2. **手势让渡显式关闭翻页拦截**：Miuix `PagerSwipeNode` 在 `Initial` 阶段判消费，`telephoto` 在 `Main` 阶段消费。故横向 `HorizontalPager` 恒挂 `.pagerGestureOverride(pagerState, flingBehavior, enabled = !pageZoomed)`（`ui/ReaderPageHost.kt:106`、`ui/coui/page/CouiReaderPageContent.kt:114`），防止平移与翻页同时触发。
 3. **放大贴边翻页用 `Initial` 旁路**：`telephoto` 越过触摸阈值后会消费全部位移，故在 `PointerEventPass.Initial` 采集原始位移并减去内容偏移（`reader/ReaderEdgeDrag.kt:27`），松手 `120 ms` 后复核内容静止再判定翻页。
 4. **长图模式禁止就地缩放**：层内缩放会与纵向滚动冲突并裁切内容，故双击弹出全屏缩放覆盖层。页框跟随页内真实比例，避免 3:4 强制裁切导致条幅拉伸模糊。
 5. **阅读器图片强制走磁盘快照**：`telephoto` 分块超采样依赖 `FileImageSource` 的 `diskCacheKey`。禁止把内存 `okio.Buffer` 当常规路径返回；缓存键统一由 `ReaderKeyer.keyOf` 生成。
 6. **下载前台服务只管前台态与通知**：队列调度留在 `DownloadQueue`，生命周期决策由纯类 `ForegroundPolicy` 产出，防抖与拉起失败退避由 `ForegroundRunner` 驱动，不引入 `WorkManager`。
 7. **通知节流 `300 ms` 与配额退避**：常规进度按 `300 ms` 节流，终态立即刷新。`dataSync` 6 小时配额耗尽后暂停在途任务并保留可见通知，不做保活；系统拒绝拉起前台服务后按 `5 s` 退避重试一次。
-8. **许可证隔离**：只允许复制 `Apache-2.0`、`MIT` 或 `ISC` 源码并保留 SPDX 标注；`GPL-3.0` / `AGPL-3.0` 项目只采思路、自行重写。仓库主体为 `MIT`。`app/src/main/kotlin/com/jm3/app/miuix/ui/` 下 70 个文件带 `Apache-2.0` 头：
-    - `glass/` 15、`coui/` 38、`ui/` 直属 12、`effect/` 2、`route/` 1、`favorites/` 1、`week/` 1。
+8. **许可证隔离**：只允许复制 `Apache-2.0`、`MIT` 或 `ISC` 源码并保留 SPDX 标注；`GPL-3.0` / `AGPL-3.0` 项目只采思路、自行重写。仓库主体为 `MIT`。`app/src/main/kotlin/com/jm3/app/miuix/ui/` 下 69 个文件带 `Apache-2.0` 头：
+    - `glass/` 15、`coui/` 37、`ui/` 直属 12、`effect/` 2、`route/` 1、`favorites/` 1、`week/` 1。
     - `CouiIcons.kt` 带 `ISC` 头；`COUI-Kit` 按 `MPL-2.0` 依赖接入。明细见 `NOTICE`。
-9. **提升型持续通知按 API 36.1 判定**：`setRequestPromotedOngoing` 只存在于 Android 16.1（API 36.1），必须先判 `SDK_INT >= 36` 再判 `SDK_INT_FULL >= BAKLAVA_1`（`DownloadNotifier.kt:216`、`:228`），避免 Android 16.0 触发 `NoSuchMethodError`。
+9. **提升型持续通知按 API 36.1 判定**：`setRequestPromotedOngoing` 只存在于 Android 16.1（API 36.1），隔离在内部辅助类中先判 `SDK_INT >= 36` 再判 `SDK_INT_FULL >= BAKLAVA_1`（`DownloadNotifier.kt:237`、`:249`），避免 Android 16.0 触发 `NoSuchMethodError`。
 10. **共享元素用自绘覆盖层**：`miuix-nav 0.9.5-rc02` 转场无 `AnimatedVisibilityScope`，故用 `onGloballyPositioned` 登记起止矩形并在 `AlbumHeroOverlay` 插值绘制，取缩略图地址与 `crossfade(false)`。拿不到起止矩形时退化为普通转场。
 11. **静默重登连续失败 3 次清凭据**：`AccountManager` 持久化 `renewFailureCount`，连续 3 次失败后清除已存加密凭据，避免每次冷启动重复无效登录；任一次成功立即归零，兼容短暂断网。
 12. **`:core` 日志单一出口 `Jm3Log`**：`:core` 不引入 Android 日志依赖，反射成员缺失时统一经 `Jm3Log` 输出成员名与异常类名，`:app` 在初始化时桥接至 `android.util.Log.w`。
@@ -412,7 +414,7 @@
 29. **阅读器会话状态收进 `ReaderSession`**：两皮肤共用同一状态机（`ui/ReaderPages.kt:123`、`ui/coui/page/CouiReaderPages.kt:137`），恢复时序、跳页冻结、写盘闸门与预取去重只有一份；页码语义仍引用 `:core` 纯函数。
 30. **运行时能力与顶栏形态各收一处**：着色器能力只问 `isRuntimeShaderSupported`（`ShaderCapability.kt:44`），顶栏玻璃形态只经 `resolveTopBarGlass`（`TopBarGlass.kt:35`）解析一次。否则同一判断散在六个玻璃文件与绘制分支，降级档位会不一致。
 31. **测试替身按被测面收窄、越界即失败**：`:core` 用只实现 6 方法的 `FakeSessionAuth`，`:app` 需整张网关时用 `FakeGateway`（未配置方法一律 `error`，见 `data/FakeGateway.kt:60`）。替身不得返回兜底值，不得用反射代理按方法名分派。
-32. **路由目标集中在 `AppRoutes`、屏幕只表达语义**：`AppRoutes`（`AppRoutes.kt:15`）把 24 个语义动作与 `push` / `replaceTop` 两个出口封在一起，屏幕形参收成 `nav: AppRoutes`。否则 46 个屏幕调用点各自拼 `Route`，改一次路由要扫全仓。语义动作也让「换章是同层替换」只在一处表达（`:55`）。
+32. **路由目标集中在 `AppRoutes`、屏幕只表达语义**：`AppRoutes`（`AppRoutes.kt:15`）把 23 个语义动作与 `push` / `replaceTop` 两个出口封在一起，屏幕形参收成 `nav: AppRoutes`。否则各屏幕调用点各自拼 `Route`，改一次路由要扫全仓。语义动作也让「换章是同层替换」只在一处表达（`:54`）。
 33. **分页取数编排收进 `SessionListLoader`**：请求代次、在途标记、翻页游标与失败落点只有一份（`SessionListLoader.kt:48`），屏幕只提供 `fetchPage` / `idOf` / `notice` 三个洞。此前十余个列表页各持一份代次令牌与 `beginLoadMore` 顺序，漏一处就会出现旧结果盖新列表或页脚常转。
 34. **列表会话缓存只存已落定快照、按账号分仓**：`ListStateCache`（`SessionCache.kt:112`）只收 `Loaded`，`remember`（`:221-228`）先归一瞬时态，`SessionListLoader` 用 `seededSnapshot`（`:116-120`）把它当首帧，故缓存不会把「加载中」或「页脚失败」带到下一次进入。
     - 条目身份由 `AccountScopedKey`（`:132`）在键前补 uid，读写每次动态取当前账号（`scoped` `:163`、`bindAccount` `:159`、绑定点 `ScreenDeps.kt:64`）。
@@ -439,7 +441,7 @@
 3. **放大边缘翻页暂不做跟手拖拽**：跟手拖拽需重构 `HorizontalPager` 滚动源，改动面大于收益，维持松手判定后弹性翻页（`reader/ReaderEdgeDrag.kt:12-49`）。
 4. **运行验证缺口**：
     - 已真机验证：小米 15（`targetSdk 36`）上的阅读器缩放与边缘翻页、双击整屏缩放覆盖层、`dataSync` 前台服务与进度通知（含提升型分支）。
-    - 未真机验证：全仓主要靠编译、222 个测试类（1,984 个用例）的 JVM 单测与 Release 打包（R8 + lintVital）把关。待补测项：
+    - 未真机验证：全仓主要靠编译、222 个测试类（2,024 个用例）的 JVM 单测与 Release 打包（R8 + lintVital）把关。待补测项：
         - 共享元素飞行轨迹与返回落点、封面骨架下沉后的转场观感
         - 切换标签后的滚动状态保存、`onTimeout` 6 小时超时回调（`DownloadService.kt:80`）
         - 窄屏与多折叠窗口下的双栏与列表边界
