@@ -7,6 +7,8 @@ import com.jm3.core.model.BrowseTime
 import com.jm3.core.model.PageImage
 import com.jm3.core.model.SearchResult
 import com.jm3.core.model.SearchScope
+import com.jm3.core.model.rankAvailableOrders
+import com.jm3.core.model.resolveRankOrder
 import io.github.jukomu.jmcomic.api.enums.SearchMainTag
 import io.github.jukomu.jmcomic.api.model.JmAlbum
 import io.github.jukomu.jmcomic.api.model.JmAlbumMeta
@@ -357,5 +359,43 @@ class MappersTest {
     fun htmlToText_不对已转义实体做二次反转义() {
         assertEquals("&lt;b&gt;test&lt;/b&gt;", htmlToText("&amp;lt;b&amp;gt;test&amp;lt;/b&amp;gt;"))
         assertEquals("&amp; &nbsp; &quot; &#39;", htmlToText("&amp;amp; &amp;nbsp; &amp;quot; &amp;#39;"))
+    }
+
+    @Test
+    fun 相册详情_映射_过滤无效相关作品编号() {
+        val got = album(
+            related = listOf(
+                albumMeta(id = "-1", title = "无效"),
+                albumMeta(id = "0", title = "零"),
+                albumMeta(id = "456", title = "正常相关"),
+            ),
+        ).toAlbumDetail()
+        assertEquals(listOf("456"), got.related.map { it.id })
+    }
+
+    @Test
+    fun 榜单排序口径_全部时间开放四项_今日本周本月锁定最多观看() {
+        assertEquals(BrowseOrder.entries, rankAvailableOrders(BrowseTime.ALL))
+        for (time in listOf(BrowseTime.TODAY, BrowseTime.WEEK, BrowseTime.MONTH)) {
+            assertEquals(listOf(BrowseOrder.MOST_VIEWED), rankAvailableOrders(time))
+            for (order in BrowseOrder.entries) {
+                assertEquals(BrowseOrder.MOST_VIEWED, resolveRankOrder(order, time))
+            }
+        }
+        for (order in BrowseOrder.entries) {
+            assertEquals(order, resolveRankOrder(order, BrowseTime.ALL))
+        }
+    }
+
+    @Test
+    fun 分类筛选_拼装服务端排序参数() {
+        assertEquals(
+            "mv_w",
+            BrowseFilter(BrowseCategory.ALL, BrowseOrder.MOST_VIEWED, BrowseTime.WEEK).toCategoriesFilterOrderCode(),
+        )
+        assertEquals(
+            "tf",
+            BrowseFilter(BrowseCategory.DOUJIN, BrowseOrder.MOST_LIKED, BrowseTime.ALL).toCategoriesFilterOrderCode(),
+        )
     }
 }

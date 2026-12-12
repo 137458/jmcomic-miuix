@@ -23,6 +23,10 @@ fun BrowseFilter.toSearchQuery(page: Int): SearchQuery {
         .build()
 }
 
+/** 拼装 `/categories/filter` 接口的 `o` 查询参数，与上游 `JmApiClient.getCategories` 一致。 */
+internal fun BrowseFilter.toCategoriesFilterOrderCode(): String =
+    if (time == BrowseTime.ALL) order.apiValue else "${order.apiValue}_${time.apiValue}"
+
 /** 排序值映射：core 枚举值即库 OrderBy 的 API 值。 */
 fun BrowseOrder.toOrderBy(): OrderBy =
     OrderBy.entries.firstOrNull { it.value == apiValue } ?: OrderBy.LATEST

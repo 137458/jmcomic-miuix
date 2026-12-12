@@ -20,7 +20,7 @@ fun JmFavoritePage.toFavoritePage(covers: CoverResolver = CoverResolver.Unready)
     totalPages = totalPages,
     folders = folderList.orEmpty(),
     folderId = folderId,
-    items = content.orEmpty().map { it.toSearchResult(covers) },
+    items = content.orEmpty().mapNotNull { it.toSearchResultOrNull(covers) },
 )
 
 /** 收藏夹操作结果：服务端 status 非 ok 时携带 msg 作为失败原因。 */

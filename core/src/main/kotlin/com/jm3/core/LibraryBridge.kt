@@ -36,6 +36,25 @@ internal interface LibraryBridge {
      * 取不到或非 JmApiClient 时返回 null 交给调用方走原路径。
      */
     fun serializationJson(client: Any, type: String = "all", date: Int = 0, page: Int): String? = null
+
+    /** 拉取 `/categories/filter` 原始 JSON，保留 `update_at` 等库模型丢弃的字段供 `:core` 校验。 */
+    fun categoriesFilterJson(client: Any, category: String, orderCode: String, page: Int): String? = null
+
+    /** 拉取 `/search` 原始 JSON，保留 `update_at` 等字段供 `:core` 校验。 */
+    fun searchJson(
+        client: Any,
+        mainTag: Int,
+        text: String,
+        orderCode: String,
+        timeCode: String,
+        page: Int,
+    ): String? = null
+
+    /** 拉取 `/latest` 原始 JSON，保留 `update_at` 等字段供 `:core` 校验。 */
+    fun latestJson(client: Any, page: Int): String? = null
+
+    /** 拉取 `/random_recommend` 原始 JSON，保留 `update_at` 等字段供 `:core` 校验。 */
+    fun randomRecommendJson(client: Any): String? = null
 }
 
 /**
@@ -92,18 +111,59 @@ internal object ReflectiveLibraryBridge : LibraryBridge {
         quietly(TAG, "清掉库内内存密码") { LibraryReflection.encryptedPasswordField?.set(library, null) }
     }
 
-    override fun serializationJson(client: Any, type: String, date: Int, page: Int): String? {
+    override fun serializationJson(client: Any, type: String, date: Int, page: Int): String? =
+        fetchGetJson(client) { builder ->
+            builder.addPathSegment("serialization")
+                .addQueryParameter("type", type)
+                .addQueryParameter("date", date.toString())
+                .addQueryParameter("page", page.toString())
+        }
+
+    override fun categoriesFilterJson(client: Any, category: String, orderCode: String, page: Int): String? =
+        fetchGetJson(client) { builder ->
+            builder.addPathSegment("categories")
+                .addPathSegment("filter")
+                .addQueryParameter("page", page.toString())
+                .addQueryParameter("order", "")
+                .addQueryParameter("c", category)
+                .addQueryParameter("o", orderCode)
+        }
+
+    override fun searchJson(
+        client: Any,
+        mainTag: Int,
+        text: String,
+        orderCode: String,
+        timeCode: String,
+        page: Int,
+    ): String? = fetchGetJson(client) { builder ->
+        builder.addPathSegment("search")
+            .addQueryParameter("main_tag", mainTag.toString())
+            .addQueryParameter("search_query", text)
+            .addQueryParameter("page", page.toString())
+            .addQueryParameter("o", orderCode)
+            .addQueryParameter("t", timeCode)
+    }
+
+    override fun latestJson(client: Any, page: Int): String? =
+        fetchGetJson(client) { builder ->
+            builder.addPathSegment("latest")
+                .addQueryParameter("page", page.toString())
+        }
+
+    override fun randomRecommendJson(client: Any): String? =
+        fetchGetJson(client) { builder ->
+            builder.addPathSegment("random_recommend")
+        }
+
+    private fun fetchGetJson(client: Any, configureUrl: (okhttp3.HttpUrl.Builder) -> Unit): String? {
         val apiClient = client as? io.github.jukomu.jmcomic.core.client.impl.JmApiClient ?: return null
         val builderMethod = LibraryReflection.newHttpUrlBuilderMethod ?: return null
         val executeMethod = LibraryReflection.executeGetRequestMethod ?: return null
-        val url = (invokeSerializationBuilder(builderMethod, apiClient) ?: return null)
-            .addPathSegment("serialization")
-            .addQueryParameter("type", type)
-            .addQueryParameter("date", date.toString())
-            .addQueryParameter("page", page.toString())
-            .build()
+        val builder = invokeSerializationBuilder(builderMethod, apiClient) ?: return null
+        configureUrl(builder)
         val response = LibraryReflection.invokeOrThrow(LibraryReflection.executeGetRequest.name) {
-            executeMethod.invoke(apiClient, url, SERIALIZATION_APP_HEADER)
+            executeMethod.invoke(apiClient, builder.build(), SERIALIZATION_APP_HEADER)
         } as? io.github.jukomu.jmcomic.core.net.model.JmApiResponse
         return response?.decodedData
     }

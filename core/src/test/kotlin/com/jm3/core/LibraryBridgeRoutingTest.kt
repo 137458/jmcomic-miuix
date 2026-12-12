@@ -1,10 +1,18 @@
 package com.jm3.core
 
+import com.jm3.core.model.BrowseCategory
+import com.jm3.core.model.BrowseFilter
+import com.jm3.core.model.BrowseOrder
+import com.jm3.core.model.BrowseTime
 import com.jm3.core.model.CookieSnapshot
 import com.jm3.core.model.Jm3Session
 import com.jm3.core.model.Jm3User
+import com.jm3.core.model.SearchScope
+import io.github.jukomu.jmcomic.api.exception.AlbumNotFoundException
+import io.github.jukomu.jmcomic.api.model.JmAlbum
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -21,6 +29,12 @@ class LibraryBridgeRoutingTest {
         var forgotCount = 0
         var serializationResult: String? = null
         var serializationRequest: Triple<String, Int, Int>? = null
+        var categoriesFilterResult: String? = null
+        var categoriesFilterRequest: Triple<String, String, Int>? = null
+        var searchResult: String? = null
+        var searchRequest: List<Any>? = null
+        var latestResult: String? = null
+        var randomResult: String? = null
 
         override fun cookieStoreCookies(client: Any): List<CookieSnapshot> = cookieStoreResult
 
@@ -40,6 +54,27 @@ class LibraryBridgeRoutingTest {
             serializationRequest = Triple(type, date, page)
             return serializationResult
         }
+
+        override fun categoriesFilterJson(client: Any, category: String, orderCode: String, page: Int): String? {
+            categoriesFilterRequest = Triple(category, orderCode, page)
+            return categoriesFilterResult
+        }
+
+        override fun searchJson(
+            client: Any,
+            mainTag: Int,
+            text: String,
+            orderCode: String,
+            timeCode: String,
+            page: Int,
+        ): String? {
+            searchRequest = listOf(mainTag, text, orderCode, timeCode, page)
+            return searchResult
+        }
+
+        override fun latestJson(client: Any, page: Int): String? = latestResult
+
+        override fun randomRecommendJson(client: Any): String? = randomResult
     }
 
     private class FakeDomainControls(private val domains: List<String>) : DomainControls {
@@ -256,5 +291,66 @@ class LibraryBridgeRoutingTest {
         assertEquals(listOf(cookie.copy(domain = "18comic.vip")), forwarded.cookies)
         assertTrue("a.example" in domains && "b.example" in domains)
         assertTrue("18comic.vip" in domains && "18comic.org" in domains)
+    }
+
+    @Test
+    fun `browse 与 search 和 latest 通过 bridge 拉取并剔除未发布占位条目`() {
+        val bridge = FakeBridge().apply {
+            categoriesFilterResult = """{
+                "total": 100,
+                "content": [
+                    {"id":"1497677","name":"zq","author":"","update_at":0},
+                    {"id":"1114751","name":"正常本子","author":"作者","update_at":1797001554}
+                ]
+            }"""
+            searchResult = """{
+                "total": 2,
+                "content": [
+                    {"id":"1497723","name":"zq","author":"","update_at":0},
+                    {"id":"222","name":"命中作品","author":"B","update_at":1797000000}
+                ]
+            }"""
+            latestResult = """[
+                {"id":"-1","name":"坏数据","update_at":1797000000},
+                {"id":"333","name":"最新作品","update_at":1797000001}
+            ]"""
+            randomResult = """[
+                {"id":"1497676","name":"zq","update_at":0},
+                {"id":"444","name":"随机作品","update_at":1797000002}
+            ]"""
+        }
+        val gw = gateway(bridge)
+
+        val browsePage = gw.browse(BrowseFilter(BrowseCategory.ALL, BrowseOrder.MOST_VIEWED, BrowseTime.WEEK), page = 1)
+        assertEquals(Triple("0", "mv_w", 1), bridge.categoriesFilterRequest)
+        assertEquals(listOf("1114751"), browsePage.items.map { it.id })
+
+        val searched = gw.search("测试", page = 2, order = BrowseOrder.MOST_LIKED, scope = SearchScope.TAG, time = BrowseTime.ALL)
+        assertEquals(listOf(SearchScope.TAG.toMainTag().value, "测试", "tf", "a", 2), bridge.searchRequest)
+        assertEquals(listOf("222"), searched.items.map { it.id })
+
+        assertEquals(listOf("333"), gw.latest(page = 1).items.map { it.id })
+        assertEquals(listOf("444"), gw.randomRecommend().map { it.id })
+    }
+
+    @Test
+    fun `album 返回占位 id=-1 或 0 时按作品不存在处理`() {
+        for (badId in listOf("-1", "0", " ")) {
+            val gw = Jm3GatewayImpl(
+                clientProvider = { libraryClient() },
+                domainControlsProvider = { FakeDomainControls(emptyList()) },
+                bridge = FakeBridge(),
+                albumInvoker = { _, _ ->
+                    JmAlbum(
+                        badId, "", "", "0", "", 0, null, null, 0, "",
+                        null, null, emptyList(), emptyList(), emptyList(), emptyList(),
+                        emptyList(), emptyList(), null, false, false, false, emptyList(), "", "",
+                    )
+                },
+            )
+            assertFailsWith<AlbumNotFoundException> {
+                gw.album("1497677")
+            }
+        }
     }
 }

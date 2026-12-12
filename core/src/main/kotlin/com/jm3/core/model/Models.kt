@@ -188,6 +188,18 @@ data class BrowseFilter(
     val time: BrowseTime = BrowseTime.ALL,
 )
 
+/**
+ * 榜单在指定时间口径下服务端真实生效的排序：
+ * 仅「全部」支持最新/最多观看/图片最多/最多喜欢；今日/本周/本月下服务端仅支持按观看排行，
+ * 其它组合会被服务端忽略并回退成最新列表。
+ */
+fun resolveRankOrder(order: BrowseOrder, time: BrowseTime): BrowseOrder =
+    if (time == BrowseTime.ALL) order else BrowseOrder.MOST_VIEWED
+
+/** 榜单在指定时间口径下可选的排序列表。 */
+fun rankAvailableOrders(time: BrowseTime): List<BrowseOrder> =
+    if (time == BrowseTime.ALL) BrowseOrder.entries else listOf(BrowseOrder.MOST_VIEWED)
+
 /** 每周必看期数（原版 Week 页的期数菜单）。 */
 data class WeeklyPeriod(
     val id: String,

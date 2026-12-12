@@ -37,7 +37,9 @@ import com.jm3.core.model.WeeklyPicks
 import com.jm3.core.model.WeeklyPicksDetail
 import com.jm3.core.settings.Domains
 import io.github.jukomu.jmcomic.api.enums.ForumMode
+import io.github.jukomu.jmcomic.api.exception.AlbumNotFoundException
 import io.github.jukomu.jmcomic.api.model.ForumQuery
+import io.github.jukomu.jmcomic.api.model.JmAlbum
 import io.github.jukomu.jmcomic.api.model.JmFavoritePage
 import io.github.jukomu.jmcomic.api.model.JmUserInfo
 import io.github.jukomu.jmcomic.core.JmComic
@@ -275,6 +277,7 @@ class Jm3GatewayImpl internal constructor(
     private val onClose: () -> Unit = {},
     private val comicReadInvoker: (JmApiClient, String) -> Unit = { apiClient, id -> apiClient.getComicRead(id) },
     private val loginInvoker: (JmApiClient, String, String) -> JmUserInfo = { apiClient, u, p -> apiClient.login(u, p) },
+    private val albumInvoker: (JmApiClient, String) -> JmAlbum = { apiClient, id -> apiClient.getAlbum(id) },
 ) : Jm3Gateway {
 
     private val client: JmApiClient by lazy(clientProvider)
@@ -338,19 +341,60 @@ class Jm3GatewayImpl internal constructor(
         order: BrowseOrder,
         scope: SearchScope,
         time: BrowseTime,
-    ): SearchPage = client.search(searchQuery(text, page, scope.toMainTag(), order, time)).toPage(covers())
+    ): SearchPage {
+        val covers = covers()
+        val mainTag = scope.toMainTag()
+        val rawJson = bridge.searchJson(
+            client = client,
+            mainTag = mainTag.value,
+            text = text,
+            orderCode = order.apiValue,
+            timeCode = time.apiValue,
+            page = page,
+        )
+        return if (rawJson != null) {
+            SearchListParser.parseSearchPage(rawJson, page, covers)
+        } else {
+            client.search(searchQuery(text, page, mainTag, order, time)).toPage(covers)
+        }
+    }
 
-    override fun latest(page: Int): SearchPage = client.getLatest(page).toPage(covers())
+    override fun latest(page: Int): SearchPage {
+        val covers = covers()
+        val rawJson = bridge.latestJson(client, page)
+        return if (rawJson != null) {
+            SearchListParser.parseLatestPage(rawJson, page, covers)
+        } else {
+            client.getLatest(page).toPage(covers)
+        }
+    }
 
     override fun hotTags(): List<String> = runCatching { client.getHotTags() }.getOrDefault(emptyList())
 
     override fun randomRecommend(): List<SearchResult> {
         val covers = covers()
-        return client.getRandomRecommend().map { it.toSearchResult(covers) }
+        val rawJson = bridge.randomRecommendJson(client)
+        return if (rawJson != null) {
+            SearchListParser.parseAlbumList(rawJson, covers)
+        } else {
+            client.getRandomRecommend().mapNotNull { it.toSearchResultOrNull(covers) }
+        }
     }
 
-    override fun browse(filter: BrowseFilter, page: Int): SearchPage =
-        client.getCategories(filter.toSearchQuery(page)).toPage(covers())
+    override fun browse(filter: BrowseFilter, page: Int): SearchPage {
+        val covers = covers()
+        val rawJson = bridge.categoriesFilterJson(
+            client = client,
+            category = filter.category.apiValue,
+            orderCode = filter.toCategoriesFilterOrderCode(),
+            page = page,
+        )
+        return if (rawJson != null) {
+            SearchListParser.parseSearchPage(rawJson, page, covers)
+        } else {
+            client.getCategories(filter.toSearchQuery(page)).toPage(covers)
+        }
+    }
 
     override fun serialization(page: Int): SearchPage {
         val covers = covers()
@@ -373,7 +417,13 @@ class Jm3GatewayImpl internal constructor(
 
     override fun categoriesList(): CategoryTree = client.getCategoriesList().toCategoryTree()
 
-    override fun album(albumId: String): AlbumDetail = client.getAlbum(albumId).toAlbumDetail(covers())
+    override fun album(albumId: String): AlbumDetail {
+        val raw = albumInvoker(client, albumId)
+        if (normalizeAlbumId(raw.id()) == null) {
+            throw AlbumNotFoundException(albumId)
+        }
+        return raw.toAlbumDetail(covers())
+    }
 
     override fun comments(albumId: String, page: Int): CommentPage {
         val query = ForumQuery.album(albumId).mode(ForumMode.ALL).page(page).build()
@@ -520,7 +570,7 @@ class Jm3GatewayImpl internal constructor(
 
     override fun watchHistory(page: Int): List<SearchResult> {
         val covers = covers()
-        return client.getWatchHistory(page).orEmpty().map { it.toSearchResult(covers) }
+        return client.getWatchHistory(page).orEmpty().mapNotNull { it.toSearchResultOrNull(covers) }
     }
 
     override fun deleteWatchHistory(id: String) = client.deleteWatchHistory(id)
@@ -631,7 +681,7 @@ class Jm3GatewayImpl internal constructor(
             currentPage = currentPage(),
             totalPages = totalPages(),
             totalItems = totalItems(),
-            items = content().orEmpty().map { it.toSearchResult(covers) },
+            items = content().orEmpty().mapNotNull { it.toSearchResultOrNull(covers) },
         )
 
     private fun okhttp3.Cookie.toSnapshot(): CookieSnapshot =

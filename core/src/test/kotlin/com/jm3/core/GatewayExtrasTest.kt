@@ -136,6 +136,14 @@ class GatewayExtrasTest {
     }
 
     @Test
+    fun 收藏页_映射_过滤无效占位作品编号() {
+        val got = favoritePage(
+            content = listOf(albumMeta(id = "-1"), albumMeta(id = "0"), albumMeta(id = "99")),
+        ).toFavoritePage()
+        assertEquals(listOf("99"), got.items.map { it.id })
+    }
+
+    @Test
     fun 签到_映射_空记录时统计为零() {
         val got = checkIn(record = emptyList()).toDailyCheckInStatus()
         assertEquals(DailyCheckInStatus(7, "每日签到", "2/7", 0, 0), got)

@@ -13,12 +13,24 @@ import io.github.jukomu.jmcomic.api.model.JmPhotoMeta
 
 // 库为 Java record，组件访问器无 get 前缀，统一函数调用语法。
 
-fun JmAlbumMeta.toSearchResult(covers: CoverResolver = CoverResolver.Unready): SearchResult = SearchResult(
-    id = id(),
+fun JmAlbumMeta.toSearchResult(covers: CoverResolver = CoverResolver.Unready): SearchResult =
+    toSearchResultOrNull(covers) ?: buildSearchResult(id(), covers)
+
+/**
+ * 列表条目映射并剔除无效编号（如 `"-1"`、`"0"` 或空白）；
+ * 供列表与关联推荐过滤服务端占位相册使用。
+ */
+internal fun JmAlbumMeta.toSearchResultOrNull(covers: CoverResolver = CoverResolver.Unready): SearchResult? {
+    val validId = normalizeAlbumId(id()) ?: return null
+    return buildSearchResult(validId, covers)
+}
+
+private fun JmAlbumMeta.buildSearchResult(id: String, covers: CoverResolver): SearchResult = SearchResult(
+    id = id,
     title = title() ?: "",
     authors = authors().orEmpty(),
     tags = tags().orEmpty(),
-    coverUrl = covers.resolve(id()).urlOrNull,
+    coverUrl = covers.resolve(id).urlOrNull,
     // 主分类缺失时退回子分类：列表接口给的分类粒度不一致，卡片只展示一层分类。
     category = category()?.title()?.trim()?.takeIf { it.isNotBlank() }
         ?: subCategory()?.title()?.trim()?.takeIf { it.isNotBlank() },
@@ -46,7 +58,7 @@ fun JmAlbum.toAlbumDetail(covers: CoverResolver = CoverResolver.Unready): AlbumD
     pageCount = pageCount(),
     commentCount = commentCount(),
     liked = isLiked(),
-    related = relatedAlbums().orEmpty().map { it.toSearchResult(covers) },
+    related = relatedAlbums().orEmpty().mapNotNull { it.toSearchResultOrNull(covers) },
 )
 
 /** 规整相册编号：裁去空白并将占位 "0" 与 "-1" 视作缺失。 */

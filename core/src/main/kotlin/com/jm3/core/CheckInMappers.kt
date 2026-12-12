@@ -70,5 +70,5 @@ fun JmWeeklyPicksList.toWeeklyPicks(): WeeklyPicks = WeeklyPicks(
 fun JmWeeklyPicksDetail.toWeeklyPicksDetail(covers: CoverResolver = CoverResolver.Unready): WeeklyPicksDetail =
     WeeklyPicksDetail(
         total = total(),
-        items = list().orEmpty().map { it.toSearchResult(covers) },
+        items = list().orEmpty().mapNotNull { it.toSearchResultOrNull(covers) },
     )

@@ -124,4 +124,21 @@ class SerializationPageTest {
         assertEquals(50, page.totalItems)
         assertEquals(3, page.totalPages)
     }
+
+    @Test
+    fun `过滤 update_at 为 0 与占位 ID 的未发布条目`() {
+        val json = """{
+            "list": [
+                {"id":"1497677","name":"zq","author":"","update_at":0},
+                {"id":"-1","name":"占位","author":"","update_at":1700000000},
+                {"id":"0","name":"零号","author":"","update_at":1700000000},
+                {"id":"1466480","name":"正常作品","author":"作者A","update_at":1797003498}
+            ],
+            "total": 4
+        }"""
+
+        val page = SerializationParser.parse(json, page = 1)
+
+        assertEquals(listOf("1466480"), page.items.map { it.id })
+    }
 }
