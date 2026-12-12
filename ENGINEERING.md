@@ -201,7 +201,7 @@
 
 ### 5.1 双皮肤组件边界
 
-- 皮肤按界面风格分工：HyperOS 用 `Miuix`，ColorOS 用 `COUI-Kit`（`io.github.itoseo:coui:0.0.1-alpha20`，`app/build.gradle.kts`，入口 `ui/coui/theme/CouiTheme.kt`）。禁止跨皮肤混用页面骨架与卡片组件。
+- 皮肤按界面风格分工：HyperOS 用 `Miuix`，ColorOS 用 `COUI-Kit`（`com.github.itoseo.coui-kit:coui:17.0.1-alpha1`，经 JitPack 拉取，见 `gradle/libs.versions.toml` 与 `settings.gradle.kts`，入口 `ui/coui/theme/CouiTheme.kt`）。禁止跨皮肤混用页面骨架与卡片组件。
 - COUI 页面只允许从 Miuix 借图标组合件与 `SnackbarHostState` 等库内缺件，禁止全仓引入 `androidx.compose.material3`。
 - 两套皮肤的圆角与颜色统一取自 `LocalSkin`（`ui/skin/SkinTokens.kt`）：HyperOS 卡片圆角 16 dp、控件 12 dp；ColorOS 卡片圆角 18 dp、控件 14 dp。
 
@@ -214,6 +214,7 @@
 - 长列表一律用 `TrackedLazyColumn`，由它内部承载 `ListScrollBar` 并共享 `contentPadding`。禁止在页面层自拼滚动条。
 - COUI 侧复用 `CouiAppComponents.kt` 的 `CouiAppScaffold` 与 `Modifier.couiPressable`，以及 `CouiLoadingStates.kt` 的 `CouiLoadingGroup`、`CouiEmptyGroup`、`CouiErrorGroup` 与 `CouiLoadMoreFooter`。
 - COUI 页面由 `CouiAppScaffold` 统一留出底栏净空，默认值取自 `couiPageExtraBottomDp`（`ui/coui/component/CouiScreenScaffold.kt`）。禁止页面硬编码底部占位高度。
+- COUI 输入不再手拼 `BasicTextField` + `Dialog`：单行输入弹窗用 `com.itos.coui.dialog.InputDialog`（`state` 走 `rememberTextFieldState`），弹窗内与页内多行输入用 `com.itos.coui.textfield.UnderlinedTextField`；新接入处把长度上限与输入过滤放进 `inputTransformation`，不再在 `onValueChange` 里裁剪。
 - 底部净空只有一处推导 `ui/BottomSpacing.kt`：`bottomBarContentPaddingDp` 按条高与形态算出（`DOCKED` 退回条高，`FLOATING` 另加底距与呼吸）。`ui/glass/BottomBarTokens.kt` 直接调用，不写字面量。
 - 其余净空函数同处定义：`couiPageExtraBottomDp`（只认 `hasFab` 与 `imeOccupiesPage` 两个开关）、`couiHomeExtraBottomDp`、`glassHomeExtraBottomDp` 与 `creatorWorkExtraBottomDp`。旧的 `ui/BottomClearance.kt` 与其测试已整体删除，禁止再引入第二套净空公式。
 - 跨屏交互件同类收口：复制文本统一走 `copyTextToClipboard`（`ui/ClipboardActions.kt`，调用点 `ui/album/AlbumDetailScaffold.kt`、`ui/coui/page/CouiUpdateScreen.kt`），成败文案由 `clipboardCopyMessage` 按 `writeClipboardText` 的真实结果给出。禁止各屏先弹成功再写。
