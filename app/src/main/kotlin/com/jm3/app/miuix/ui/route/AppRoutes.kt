@@ -30,6 +30,8 @@ internal class AppRoutes(
 
     fun week() = push(Route.Week)
 
+    fun weeklyUpdates() = push(Route.WeeklyUpdates)
+
     fun notifications() = push(Route.Notifications)
 
     fun tracking() = push(Route.Tracking)

@@ -2,8 +2,6 @@
 
 package com.jm3.app.miuix.ui.coui.page
 
-import com.itos.coui.layout.CouiPageDefaults
-import com.jm3.app.miuix.ui.coui.component.CouiWorkCardTokens
 import com.jm3.core.paging.PagedFeed
 import com.jm3.core.paging.shouldLoadMore
 import kotlin.math.ceil
@@ -104,44 +102,8 @@ internal fun displayRank(clickPaging: Boolean, page: Int, stride: Int, index: In
 /**
  * 浏览页结果行在 LazyColumn 中的起始下标（即结果列表前有多少固定头项）。
  *
- * 分类模式将主分类栏固定在顶栏、并将「更多分类」与「每周连载更新」收进弹层后，
- * 列表头部只保留筛选胶囊、可选标签导航与结果区标题；榜单模式仍保留周更卡片。
+ * 分类与榜单模式都将筛选、标签导航与结果标题固定在前方（每周连载更新已迁至独立二级页），
+ * 列表头部只保留：筛选条(0)、可选标签导航(1)、结果区标题。
  */
-internal fun couiBrowseHeadCount(
-    isCategoryMode: Boolean,
-    hasTagNav: Boolean,
-    hasWeeklyPaging: Boolean = false,
-    weeklyItemCount: Int = 0,
-    hasWeeklyFooter: Boolean = false,
-    columns: Int = 1,
-): Int = if (isCategoryMode) {
+internal fun couiBrowseHeadCount(hasTagNav: Boolean): Int =
     2 + if (hasTagNav) 1 else 0
-} else {
-    val safeColumns = columns.coerceAtLeast(1)
-    val weeklyRows = (weeklyItemCount + safeColumns - 1) / safeColumns
-    val weeklyCount = if (weeklyItemCount > 0) {
-        1 + weeklyRows + (if (hasWeeklyFooter) 1 else 0)
-    } else {
-        1
-    }
-    2 + (if (hasTagNav) 1 else 0) + weeklyCount + (if (hasWeeklyPaging) 1 else 0)
-}
-
-/**
- * 每周更新卡片的容器规格：统一切换为与其他 COUI 页面一致的独立浮岛行卡，
- * 不再包在外层 Group 内，也不在卡片之间插分割线。
- */
-internal data class CouiWeeklyCardLayoutSpec(
-    val wrapInGroup: Boolean,
-    val showDivider: Boolean,
-    val cardSpacingDp: Float,
-    val horizontalMarginDp: Float,
-)
-
-internal fun couiWeeklyCardLayoutSpec(inDialog: Boolean): CouiWeeklyCardLayoutSpec =
-    CouiWeeklyCardLayoutSpec(
-        wrapInGroup = false,
-        showDivider = false,
-        cardSpacingDp = CouiWorkCardTokens.RowSpacing.value,
-        horizontalMarginDp = if (inDialog) 0f else CouiPageDefaults.horizontalMargin.value,
-    )

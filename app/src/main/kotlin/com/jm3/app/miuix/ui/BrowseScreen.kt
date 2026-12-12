@@ -31,8 +31,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.browse.rememberBrowseScaffoldState
 import com.jm3.app.miuix.ui.components.BackButton
-import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.LoadMoreOnScroll
 import com.jm3.app.miuix.ui.components.MinTouchTarget
 import com.jm3.app.miuix.ui.components.ScreenFailureOrLogin
@@ -69,7 +66,6 @@ import com.jm3.app.miuix.ui.list.SessionListLoader
 import com.jm3.app.miuix.ui.list.toListState
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.skin.LocalSkin
-import com.jm3.core.appendedBy
 import com.jm3.core.model.BrowseCategory
 import com.jm3.core.model.BrowseOrder
 import com.jm3.core.model.BrowseTime
@@ -80,7 +76,6 @@ import com.jm3.core.paging.PagedFeed
 import com.jm3.core.paging.pagerTargetPage
 import com.jm3.core.session.SessionOutcome
 import com.jm3.core.settings.PaginationMode
-import com.jm3.core.toFeed
 import com.jm3.core.toSlice
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -143,48 +138,9 @@ internal fun BrowseScreen(
     val tagKeyword = browse.tagKeyword
     BackHandler(enabled = tagKeyword != null) { browse.closeTag() }
     var showMoreSheet by rememberSaveable { mutableStateOf(false) }
-    var showWeeklySheet by rememberSaveable { mutableStateOf(false) }
 
-    // 周更区块同样可选：失败即隐藏该区块，不影响主列表。
-    // 它的三态分开存：空列表既可能是「还没回来」也可能是「回来 0 条」。
-    var weeklyFeed by remember { mutableStateOf(PagedFeed<SearchResult>()) }
-    var weeklyLoading by remember { mutableStateOf(true) }
-    var weeklyFailure by remember { mutableStateOf<ScreenLoadPlan?>(null) }
-    var weeklyLoadToken by remember { mutableIntStateOf(0) }
-
-    fun loadMoreWeekly() {
-        val requested = weeklyFeed.beginLoadMore()
-        if (requested === weeklyFeed) return
-        val token = ++weeklyLoadToken
-        weeklyFeed = requested
-        weeklyFailure = null
-        scope.launch {
-            val outcome = deps.authCall.call { deps.gateway.serialization(requested.page + 1) }
-            if (token != weeklyLoadToken) return@launch
-            val next = resolveWeeklyLoadMore(requested = requested, outcome = outcome)
-            weeklyFeed = next.feed
-            weeklyFailure = next.failure
-        }
-    }
-
-    /** 周更首屏/重试：成功给列表、失效与失败给可重试的失败态，空结果不等于加载中。 */
-    fun loadWeekly() {
-        val token = ++weeklyLoadToken
-        weeklyLoading = true
-        weeklyFailure = null
-        scope.launch {
-            val outcome = deps.authCall.call { deps.gateway.serialization(1) }
-            if (token != weeklyLoadToken) return@launch
-            val next = resolveWeeklyLoad(currentFeed = weeklyFeed, outcome = outcome)
-            weeklyLoading = false
-            weeklyFailure = next.failure
-            weeklyFeed = next.feed
-        }
-    }
-
-    // 周更首屏与两个标签区块并行加载；失败或会话失效只影响各自区域，不影响主列表与整屏错误态。
+    // 标签区块与热门标签并行加载；失败只影响导航块自身，不影响主列表与整屏错误态。
     LaunchedEffect(deps.gateway, deps.authCall) {
-        loadWeekly()
         coroutineScope {
             val treeRequest = async { browse.loadCategoryTree() }
             val tagsRequest = async { browse.loadHotTags() }
@@ -220,13 +176,14 @@ internal fun BrowseScreen(
                             modifier = Modifier.size(24.dp),
                         )
                     }
-                    // 入口常驻：加载中/失败/空都在弹窗内有独立形态，不能拿「有没有数据」决定能否打开
-                    IconButton(onClick = { showWeeklySheet = true }) {
-                        Icon(
-                            imageVector = MiuixIcons.Weeks,
-                            contentDescription = "每周连载更新",
-                            modifier = Modifier.size(24.dp),
-                        )
+                    if (activeTag == null) {
+                        IconButton(onClick = nav::weeklyUpdates) {
+                            Icon(
+                                imageVector = MiuixIcons.Weeks,
+                                contentDescription = "每周连载更新",
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                 },
                 // 筛选条常驻玻璃顶栏：与内容同处玻璃采样区，列表滚动时玻璃背景随之实时更新
@@ -244,19 +201,18 @@ internal fun BrowseScreen(
                                     },
                                     contentPadding = FilterChipsPadding,
                                 )
-                                GlassChipRow(
-                                    tabs = BrowseOrder.entries.map { it.shortLabel },
-                                    selectedTabIndex = BrowseOrder.entries.indexOf(order),
-                                    onTabSelected = { index ->
-                                        val picked = BrowseOrder.entries.getOrNull(index) ?: return@GlassChipRow
-                                        selectionHaptic()
-                                        browse.selectOrder(picked.apiValue)
-                                    },
-                                    contentPadding = FilterChipsPadding,
-                                    isTabEnabled = { index ->
-                                        browse.canSelectAllOrders || BrowseOrder.entries.getOrNull(index) == BrowseOrder.MOST_VIEWED
-                                    },
-                                )
+                                if (browse.showOrderFilter) {
+                                    GlassChipRow(
+                                        tabs = BrowseOrder.entries.map { it.shortLabel },
+                                        selectedTabIndex = BrowseOrder.entries.indexOf(order),
+                                        onTabSelected = { index ->
+                                            val picked = BrowseOrder.entries.getOrNull(index) ?: return@GlassChipRow
+                                            selectionHaptic()
+                                            browse.selectOrder(picked.apiValue)
+                                        },
+                                        contentPadding = FilterChipsPadding,
+                                    )
+                                }
                             } else {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -291,9 +247,6 @@ internal fun BrowseScreen(
                                         browse.selectOrder(picked.apiValue)
                                     },
                                     contentPadding = FilterChipsPadding,
-                                    isTabEnabled = { index ->
-                                        browse.canSelectAllOrders || BrowseOrder.entries.getOrNull(index) == BrowseOrder.MOST_VIEWED
-                                    },
                                 )
                             }
                         }
@@ -469,89 +422,6 @@ internal fun BrowseScreen(
                     browse.openTag(tag)
                 },
             )
-        }
-
-        // 「每周连载更新」弹窗：与首页周更入口同源，支持继续加载下一页
-        OverlayBottomSheet(
-            show = showWeeklySheet,
-            title = "每周连载更新",
-            cornerRadius = skin.shapes.sheetCorner,
-            onDismissRequest = { showWeeklySheet = false },
-        ) {
-            val feed = weeklyFeed
-            val failure = weeklyFailure
-            when {
-                feed.items.isNotEmpty() -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = overlayMaxHeight(440.dp))) {
-                    items(feed.items, key = { it.id }) { result ->
-                        WorkRowCard(
-                            coverUrl = result.coverUrl,
-                            title = result.title,
-                            onClick = {
-                                showWeeklySheet = false
-                                nav.album(result.id)
-                            },
-                            albumId = result.id,
-                            subtitle = result.authors.authorNames(),
-                            category = result.category,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        ) {
-                            WorkCardMetaRow(tags = result.tags, albumCode = result.id)
-                        }
-                    }
-                    if (failure?.phase == ScreenLoadPhase.Expired) {
-                        item(key = "weekly-expired") {
-                            ScreenFailureOrLogin(
-                                message = failure.message.orEmpty(),
-                                expired = true,
-                                onRetry = ::loadWeekly,
-                                onOpenLogin = {
-                                    showWeeklySheet = false
-                                    weeklyFailure = null
-                                    nav.login()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    } else if (feed.hasMore) {
-                        item(key = "weekly-more") {
-                            LoadMoreFooter(feed = feed, onLoadMore = ::loadMoreWeekly)
-                        }
-                    }
-                    item(key = "weekly-gap") { Spacer(modifier = Modifier.height(12.dp)) }
-                }
-
-                weeklyLoading -> Box(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    InfiniteProgressIndicator()
-                }
-
-                failure != null -> Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = overlayMaxHeight(240.dp))
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    ScreenFailureOrLogin(
-                        message = failure.message.orEmpty(),
-                        expired = failure.phase == ScreenLoadPhase.Expired,
-                        onRetry = ::loadWeekly,
-                        onOpenLogin = {
-                            showWeeklySheet = false
-                            nav.login()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                else -> Box(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(text = "暂无每周更新")
-                }
-            }
         }
     }
 }
@@ -804,48 +674,3 @@ internal fun shouldReloadRestoredTag(
     loading: Boolean,
     hasFailure: Boolean,
 ): Boolean = normalizeBrowseTagKeyword(tagKeyword) != null && itemCount == 0 && !loading && !hasFailure
-
-internal data class WeeklyLoadOutcome(
-    val feed: PagedFeed<SearchResult>,
-    val failure: ScreenLoadPlan?,
-)
-
-internal fun resolveWeeklyLoad(
-    currentFeed: PagedFeed<SearchResult>,
-    outcome: SessionOutcome<com.jm3.core.model.SearchPage>,
-): WeeklyLoadOutcome = when (outcome) {
-    is SessionOutcome.Ok -> WeeklyLoadOutcome(
-        feed = outcome.value.toFeed(),
-        failure = null,
-    )
-    else -> WeeklyLoadOutcome(
-        feed = currentFeed,
-        failure = planLoad(
-            outcome = outcome,
-            hasContent = false,
-            failureMessage = "每周更新加载失败",
-        ),
-    )
-}
-
-internal fun resolveWeeklyLoadMore(
-    requested: PagedFeed<SearchResult>,
-    outcome: SessionOutcome<com.jm3.core.model.SearchPage>,
-): WeeklyLoadOutcome = when (outcome) {
-    is SessionOutcome.Ok -> WeeklyLoadOutcome(
-        feed = requested.appendedBy(outcome.value),
-        failure = null,
-    )
-    SessionOutcome.Expired -> WeeklyLoadOutcome(
-        feed = requested.failLoadMore(),
-        failure = planLoad(
-            outcome = outcome,
-            hasContent = false,
-            failureMessage = "每周更新加载失败",
-        ),
-    )
-    is SessionOutcome.Failed -> WeeklyLoadOutcome(
-        feed = requested.failLoadMore(),
-        failure = null,
-    )
-}

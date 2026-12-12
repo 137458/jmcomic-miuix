@@ -43,6 +43,7 @@ internal sealed interface SessionListKey {
     data object HomeSearch : SessionListKey
     data class Browse(val pageKey: BrowsePageKey) : SessionListKey
     data class BrowseTag(val keyword: String, val order: BrowseOrder) : SessionListKey
+    data object WeeklyUpdates : SessionListKey
     data class Search(
         val query: String,
         val scope: SearchScope,

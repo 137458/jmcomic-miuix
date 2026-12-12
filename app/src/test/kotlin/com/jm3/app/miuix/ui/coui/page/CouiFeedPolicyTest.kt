@@ -138,42 +138,9 @@ class CouiFeedPolicyTest {
     }
 
     @Test
-    fun `分类模式列表头项只保留筛选与可选标签导航和结果标题`() {
-        assertEquals(2, couiBrowseHeadCount(isCategoryMode = true, hasTagNav = false))
-        assertEquals(3, couiBrowseHeadCount(isCategoryMode = true, hasTagNav = true))
-        // 分类模式下周更在弹层内，不影响主列表起始下标
-        assertEquals(2, couiBrowseHeadCount(isCategoryMode = true, hasTagNav = false, hasWeeklyPaging = true))
-    }
-
-    @Test
-    fun `榜单模式列表头项包含周更区块与可选续页脚`() {
-        assertEquals(3, couiBrowseHeadCount(isCategoryMode = false, hasTagNav = false, hasWeeklyPaging = false))
-        assertEquals(4, couiBrowseHeadCount(isCategoryMode = false, hasTagNav = true, hasWeeklyPaging = false))
-        assertEquals(5, couiBrowseHeadCount(isCategoryMode = false, hasTagNav = true, hasWeeklyPaging = true))
-    }
-
-    @Test
-    fun `榜单模式周更展开为独立卡片后按标题加条数计入列表头项`() {
-        assertEquals(
-            9,
-            couiBrowseHeadCount(
-                isCategoryMode = false,
-                hasTagNav = false,
-                hasWeeklyPaging = true,
-                weeklyItemCount = 5,
-                hasWeeklyFooter = false,
-            ),
-        )
-        assertEquals(
-            11,
-            couiBrowseHeadCount(
-                isCategoryMode = false,
-                hasTagNav = true,
-                hasWeeklyPaging = true,
-                weeklyItemCount = 5,
-                hasWeeklyFooter = true,
-            ),
-        )
+    fun `浏览页列表头项只保留筛选与可选标签导航和结果标题`() {
+        assertEquals(2, couiBrowseHeadCount(hasTagNav = false))
+        assertEquals(3, couiBrowseHeadCount(hasTagNav = true))
     }
 
     @Test
@@ -190,22 +157,6 @@ class CouiFeedPolicyTest {
         val oddFeed = PagedFeed(items = List(21) { it }, page = 1, hasMore = true)
         assertFalse(oddFeed.shouldPrefetchRow(lastVisibleIndex = 10, rowStart = 1, prefetchDistance = 2, columns = 2))
         assertTrue(oddFeed.shouldPrefetchRow(lastVisibleIndex = 11, rowStart = 1, prefetchDistance = 2, columns = 2))
-    }
-
-    @Test
-    fun `榜单模式双列周更按行数计入主列表头项`() {
-        // 5 条周更在双列下占 3 行（ceil(5 / 2) = 3），不再按 5 项累加
-        assertEquals(
-            7,
-            couiBrowseHeadCount(
-                isCategoryMode = false,
-                hasTagNav = false,
-                hasWeeklyPaging = true,
-                weeklyItemCount = 5,
-                hasWeeklyFooter = false,
-                columns = 2,
-            ),
-        )
     }
 
     @Test

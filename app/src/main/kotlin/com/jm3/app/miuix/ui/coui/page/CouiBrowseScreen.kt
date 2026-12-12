@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -58,7 +57,6 @@ import com.itos.coui.chip.ChipTabRow
 import com.itos.coui.chip.CouiChipTabItem
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
-import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.effect.SpotlightPreset
@@ -140,9 +138,6 @@ private const val BROWSE_LOAD_MORE_FAILED = CouiStrings.LoadMoreFailedRetry
 /** 标签视图的续页失败提示。 */
 private const val TAG_LOAD_MORE_FAILED = "标签结果没拿到下一页，可点击重试"
 
-/** 每周更新区块的续页失败提示。 */
-private const val WEEKLY_LOAD_MORE_FAILED = "每周更新没拿到下一页，可点击重试"
-
 /** 标签导航里热门标签的最大条数：与 HyperOS 版浏览页一致，避免首屏被标签墙占满。 */
 private const val HOT_TAG_LIMIT = 12
 
@@ -154,12 +149,12 @@ private const val HOT_TAG_LIMIT = 12
  * （同一份 SessionCache 键、同一套筛选口径、同一套点击分页 / 触底分页语义），
  * 这样切页签回来仍然取回上次那份结果。
  *
- * 正文是 LazyColumn：结果行、每周连载更新与更多分类都可能很长，整列一次性组合会拖慢首帧。
+ * 正文是 LazyColumn：结果行与更多分类都可能很长，整列一次性组合会拖慢首帧。
  * 代价是内容不足一屏时没有原厂的强回弹（回弹要求容器自身还能滚动），
  * 列表够长时行为与整页滚动一致，滚动位置仍由 LazyListState 记住。
  *
- * 「每周连载更新」取 gateway.serialization(1)（与首页同一接口），
- * 「更多分类」取 gateway.categoriesList() 的标签区块；两者与筛选无关，进页各加载一次。
+ * 「每周连载更新」已独立至二级页（顶栏入口跳转），不再占用分类弹层或榜单主屏；
+ * 「更多分类」取 gateway.categoriesList() 的标签区块，与筛选无关，进页加载一次。
  * 点标签进入本页的标签检索视图，结果同步写入 SessionCache 的 BrowseTag 键以便退栈直接复用。
  */
 @Composable
@@ -167,6 +162,7 @@ internal fun CouiBrowseScreen(
     deps: ScreenDeps,
     mode: BrowseMode,
     onOpenAlbum: (String) -> Unit,
+    onOpenWeeklyUpdates: () -> Unit = {},
     onOpenLogin: () -> Unit = {},
 ) {
     val sessionCache = deps.sessionCache
@@ -198,20 +194,6 @@ internal fun CouiBrowseScreen(
     // 单页条数：只有首页能确定，用于榜单名次跨页续号
     var pageStride by remember(browse.pageKey) { mutableIntStateOf(0) }
 
-    // 每周连载更新：首页一页 + 用户点「加载更多」追加；分类模式收进顶栏入口弹层
-    val weeklyLoader = remember {
-        SessionListLoader(
-            scope = scope,
-            idOf = { item: SearchResult -> item.id },
-            failureMessage = "每周更新加载失败",
-            fetchPage = { page ->
-                authCall.call { gateway.serialization(page) }.toCouiPageSlice()
-            },
-            notice = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
-        )
-    }
-
-    var weeklyDialogOpen by rememberSaveable { mutableStateOf(false) }
     var moreCategoriesDialogOpen by rememberSaveable { mutableStateOf(false) }
     var tagNavExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -241,18 +223,9 @@ internal fun CouiBrowseScreen(
     }
 
     val tagSnapshot = tagLoader?.snapshot?.collectAsState()?.value
-    val weeklySnapshot by weeklyLoader.snapshot.collectAsState()
 
     // 标签视图换页后回到顶部：主列表的归顶时机已由共享状态统一调度
     var pendingTagScrollTop by remember { mutableStateOf(false) }
-
-    fun loadWeekly() {
-        weeklyLoader.loadFirstPage()
-    }
-
-    fun loadMoreWeekly() {
-        weeklyLoader.loadMore()
-    }
 
     fun loadTag(keyword: String) {
         val trimmed = normalizeBrowseTagKeyword(keyword) ?: return
@@ -297,7 +270,6 @@ internal fun CouiBrowseScreen(
         normalizeBrowseTagKeyword(tagKeyword)?.let(::loadTag)
     }
     LaunchedEffect(deps.gateway, deps.authCall) {
-        weeklyLoader.loadFirstPage()
         // 分类树失败只让「更多分类」退化成一行提示，不打断主列表
         browse.loadCategoryTree()
         browse.loadHotTags()
@@ -314,23 +286,12 @@ internal fun CouiBrowseScreen(
     val hasTagNav = subCategories.isNotEmpty() || tagNavTags.isNotEmpty()
     // 行卡列数只读 policy 的派生值：手机断点为 1，内容宽够 840dp 才排两列
     val feedColumns = LocalWideLayout.current.feedColumns
-    val weekly = weeklySnapshot.feed
-    val weeklyIsLoading = weeklySnapshot.state is ListLoadState.Loading
-    val weeklyFail = weeklySnapshot.state as? ListLoadState.Failed
     val tagFeed = tagSnapshot?.feed ?: PagedFeed()
-    val browseHeadCount = couiBrowseHeadCount(
-        isCategoryMode = mode == BrowseMode.CATEGORY,
-        hasTagNav = hasTagNav,
-        hasWeeklyPaging = weekly.items.isNotEmpty(),
-        weeklyItemCount = weekly.items.size,
-        hasWeeklyFooter = weekly.items.isNotEmpty() && weeklyFail != null,
-        columns = feedColumns,
-    )
+    val browseHeadCount = couiBrowseHeadCount(hasTagNav = hasTagNav)
 
     /*
      * 触底预取：把懒列表下标换算成结果行下标再判提前量。
-     * 周更与更多分类在分类模式下已移入弹层，行起点只由筛选、标签导航与标题决定，追加一页后不会漂移；
-     * 采集与行高换算在 CouiFeedPrefetchEffect，本页只交当前 feed、行起点与取下一页的动作。
+     * 周更已移至二级页面，更多分类收进弹层，行起点只由筛选、标签导航与标题决定。
      */
     val browseTagView = tagKeyword != null
     CouiFeedPrefetchEffect(
@@ -383,11 +344,11 @@ internal fun CouiBrowseScreen(
                             }
                         },
                         actions = {
-                            if (mode == BrowseMode.CATEGORY && keyword == null) {
+                            if (keyword == null) {
                                 CouiTopBarAction(
                                     icon = CouiIcons.Clock,
                                     contentDescription = "每周连载更新",
-                                    onClick = { weeklyDialogOpen = true },
+                                    onClick = onOpenWeeklyUpdates,
                                 )
                             }
                         },
@@ -533,17 +494,18 @@ internal fun CouiBrowseScreen(
                                         vertical = 8.dp,
                                     ),
                                 )
-                                CouiSegmentedCapsules(
-                                    items = BrowseOrder.entries.map { it.label },
-                                    selectedIndex = BrowseOrder.entries.indexOf(order),
-                                    onSelect = { browse.selectOrder(BrowseOrder.entries[it].apiValue) },
-                                    small = true,
-                                    enabled = browse.canSelectAllOrders,
-                                    modifier = Modifier.padding(
-                                        horizontal = CouiPageDefaults.horizontalMargin,
-                                        vertical = 4.dp,
-                                    ),
-                                )
+                                if (browse.showOrderFilter) {
+                                    CouiSegmentedCapsules(
+                                        items = BrowseOrder.entries.map { it.label },
+                                        selectedIndex = BrowseOrder.entries.indexOf(order),
+                                        onSelect = { browse.selectOrder(BrowseOrder.entries[it].apiValue) },
+                                        small = true,
+                                        modifier = Modifier.padding(
+                                            horizontal = CouiPageDefaults.horizontalMargin,
+                                            vertical = 4.dp,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -557,19 +519,6 @@ internal fun CouiBrowseScreen(
                                 onTagClick = { browse.openTag(it) },
                             )
                         }
-                    }
-                    if (mode == BrowseMode.RANK) {
-                        // 榜单模式仍就地保留每周连载更新（与其余列表统一为独立浮岛行卡）与续页脚
-                        couiWeeklySection(
-                            feed = weekly,
-                            columns = feedColumns,
-                            loading = weeklyIsLoading,
-                            failure = weeklyFail,
-                            onRetry = { loadWeekly() },
-                            onLoadMore = { loadMoreWeekly() },
-                            onOpenLogin = onOpenLogin,
-                            onOpenAlbum = onOpenAlbum,
-                        )
                     }
 
                     when (feedState) {
@@ -675,23 +624,6 @@ internal fun CouiBrowseScreen(
                 onTagClick = { tag ->
                     moreCategoriesDialogOpen = false
                     browse.openTag(tag)
-                },
-            )
-            CouiWeeklyUpdatesDialog(
-                visible = weeklyDialogOpen,
-                feed = weekly,
-                loading = weeklyIsLoading,
-                failure = weeklyFail,
-                onDismiss = { weeklyDialogOpen = false },
-                onRetry = { loadWeekly() },
-                onLoadMore = { loadMoreWeekly() },
-                onOpenLogin = {
-                    weeklyDialogOpen = false
-                    onOpenLogin()
-                },
-                onOpenAlbum = { albumId ->
-                    weeklyDialogOpen = false
-                    onOpenAlbum(albumId)
                 },
             )
         }
@@ -987,112 +919,7 @@ private fun CouiMoreCategoriesDialog(
     }
 }
 
-/** 每周连载更新弹层：普通列布局承载，避免在 Dialog 内嵌套无约束 LazyColumn。 */
-@Composable
-private fun CouiWeeklyUpdatesDialog(
-    visible: Boolean,
-    feed: PagedFeed<SearchResult>,
-    loading: Boolean,
-    failure: ListLoadState.Failed?,
-    onDismiss: () -> Unit,
-    onRetry: () -> Unit,
-    onLoadMore: () -> Unit,
-    onOpenLogin: () -> Unit,
-    onOpenAlbum: (String) -> Unit,
-) {
-    val colors = CouiTheme.colorScheme
-    Dialog(
-        onDismissRequest = onDismiss,
-        visible = visible,
-        material = couiDialogMaterial(),
-        title = "每周连载更新",
-        placement = CouiDialogPlacement.Bottom,
-        confirmAction = CouiDialogAction(
-            text = "关闭",
-            onClick = onDismiss,
-            style = CouiDialogActionStyle.Secondary,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CouiDialogDefaults.buttonEdgePadding),
-        ) {
-            when {
-                loading && feed.items.isEmpty() -> CouiBodyText(
-                    text = "正在加载每周更新…",
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                )
-
-                failure != null && feed.items.isEmpty() -> {
-                    CouiBodyText(
-                        text = failure.message.ifBlank { "每周更新加载失败" },
-                        color = colors.onSurfaceVariant,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    CouiTagChip(
-                        text = if (failure.sessionExpired) "去登录" else "重试",
-                        onClick = {
-                            if (failure.sessionExpired) onOpenLogin() else onRetry()
-                        },
-                    )
-                }
-
-                feed.items.isEmpty() -> CouiBodyText(
-                    text = "暂无每周更新",
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                )
-
-                else -> {
-                    val layoutSpec = couiWeeklyCardLayoutSpec(inDialog = true)
-                    feed.items.forEachIndexed { index, result ->
-                        if (index > 0) Spacer(modifier = Modifier.height(layoutSpec.cardSpacingDp.dp))
-                        CouiBrowseResultRow(
-                            result = result,
-                            rank = null,
-                            onClick = { onOpenAlbum(result.id) },
-                        )
-                    }
-                    when {
-                        feed.loadingMore -> Text(
-                            text = "正在加载更多…",
-                            kind = CouiTextKind.GroupFooter,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                        )
-                        feed.loadMoreFailed -> Box(
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CouiTagChip(text = WEEKLY_LOAD_MORE_FAILED, onClick = onLoadMore)
-                        }
-                        feed.hasMore -> Box(
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CouiTagChip(text = "加载更多", onClick = onLoadMore)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 每周连载更新：与首页同一个接口（serialization），一页一页追加。
- *
- * 标题与卡片拆开，空态/失败态直接用公共三态件，不再各写一套「标题 + 单行 Item」；
- * 失败时卡片下方仍给原因、卡内给可点的重试/去登录行（由 [CouiScreenFailureGroup] 提供）。
- * 续页脚在卡外单独成项：[CouiLoadMoreFooter] 自带卡片，套进本 Group 会变成卡中卡。
- */
+/** 浏览结果行外槽：统一下沉行距与左右边距。 */
 @Composable
 private fun CouiBrowseRowSlot(
     result: SearchResult,
@@ -1110,70 +937,6 @@ private fun CouiBrowseRowSlot(
             result = result,
             rank = rank,
             onClick = onClick,
-        )
-    }
-}
-
-private fun LazyListScope.couiWeeklySection(
-    feed: PagedFeed<SearchResult>,
-    columns: Int,
-    loading: Boolean,
-    failure: ListLoadState.Failed?,
-    onRetry: () -> Unit,
-    onLoadMore: () -> Unit,
-    onOpenLogin: () -> Unit,
-    onOpenAlbum: (String) -> Unit,
-) {
-    val layoutSpec = couiWeeklyCardLayoutSpec(inDialog = false)
-    if (feed.items.isEmpty()) {
-        item(key = "coui-browse-weekly") {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                CouiGroupTitle(title = "每周连载更新")
-                when {
-                    loading -> CouiLoadingGroup(text = "正在加载每周更新…")
-
-                    failure != null -> CouiScreenFailureGroup(
-                        message = failure.message,
-                        expired = failure.sessionExpired,
-                        onRetry = onRetry,
-                        onOpenLogin = onOpenLogin,
-                    )
-
-                    else -> CouiEmptyGroup(text = "暂无每周更新")
-                }
-            }
-        }
-        return
-    }
-    item(key = "coui-browse-weekly-title") {
-        CouiGroupTitle(title = "每周连载更新")
-    }
-    // 与其余行卡段同一套大屏分列：单列时 key 逐字不变，手机断点行为不动
-    feedRowItems(
-        count = feed.items.size,
-        columns = columns,
-        keyPrefix = "coui-weekly-row-",
-        keyOf = { index -> feed.items[index].id + "-" + index },
-    ) { index ->
-        val result = feed.items[index]
-        CouiBrowseRowSlot(
-            result = result,
-            rank = null,
-            onClick = { onOpenAlbum(result.id) },
-            horizontalMargin = layoutSpec.horizontalMarginDp.dp,
-            verticalPadding = layoutSpec.cardSpacingDp.dp / 2,
-        )
-    }
-    failure?.message?.let { message ->
-        item(key = "coui-browse-weekly-footer") {
-            Footer(text = message)
-        }
-    }
-    item(key = "coui-browse-weekly-paging") {
-        CouiLoadMoreFooter(
-            feed = feed,
-            errorMessage = WEEKLY_LOAD_MORE_FAILED,
-            onRetry = onLoadMore,
         )
     }
 }

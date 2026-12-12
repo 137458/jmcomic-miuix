@@ -24,6 +24,7 @@ import com.jm3.app.miuix.ui.TasksScreen
 import com.jm3.app.miuix.ui.UpdateScreen
 import com.jm3.app.miuix.ui.TrackingScreen
 import com.jm3.app.miuix.ui.WeekScreen
+import com.jm3.app.miuix.ui.WeeklyUpdatesScreen
 import com.jm3.app.miuix.ui.NotificationsScreen
 import com.jm3.app.miuix.ui.coui.page.CouiAlbumDetailScreen
 import com.jm3.app.miuix.ui.coui.page.CouiCreatorScreen
@@ -47,6 +48,7 @@ import com.jm3.app.miuix.ui.coui.page.CouiTasksScreen
 import com.jm3.app.miuix.ui.coui.page.CouiTrackingScreen
 import com.jm3.app.miuix.ui.coui.page.CouiUpdateScreen
 import com.jm3.app.miuix.ui.coui.page.CouiWeekScreen
+import com.jm3.app.miuix.ui.coui.page.CouiWeeklyUpdatesScreen
 import com.jm3.app.miuix.ui.route.AppRoutes
 import com.jm3.app.miuix.ui.route.SkinRoute
 import com.jm3.app.miuix.ui.skin.DynamicColorPolicy
@@ -256,6 +258,30 @@ internal fun Jm3NavHost(
                         deps = deps,
                         onBack = back,
                         nav = nav,
+                    )
+                },
+            )
+        }
+        entry<Route.WeeklyUpdates>(
+            transition = subPageTransition,
+            swipeDismiss = NavSwipeDirection.LeftToRight,
+        ) {
+            SkinRoute(
+                uiSkin = uiSkin,
+                hyperOs = {
+                    WeeklyUpdatesScreen(
+                        deps = deps,
+                        onBack = back,
+                        nav = nav,
+                        snackbarHostState = snackbarHostState,
+                    )
+                },
+                colorOs = {
+                    CouiWeeklyUpdatesScreen(
+                        deps = deps,
+                        onBack = back,
+                        nav = nav,
+                        snackbarHostState = snackbarHostState,
                     )
                 },
             )

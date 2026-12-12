@@ -62,7 +62,6 @@ fun GlassChipRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-    isTabEnabled: (Int) -> Boolean = { true },
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
@@ -71,11 +70,9 @@ fun GlassChipRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(tabs.size, key = { index -> "$index:${tabs[index]}" }) { index ->
-            val enabled = isTabEnabled(index)
             GlassChip(
                 text = tabs[index],
                 selected = index == selectedTabIndex,
-                enabled = enabled,
                 onClick = { if (index != selectedTabIndex) onTabSelected(index) },
             )
         }
@@ -86,32 +83,22 @@ fun GlassChipRow(
 private fun GlassChip(
     text: String,
     selected: Boolean,
-    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
-    val baseColor = if (selected) colorScheme.onPrimary else colorScheme.onSurface
-    val textColor = if (enabled) baseColor else baseColor.copy(alpha = 0.38f)
-    val tintAlpha = when {
-        selected && enabled -> 0.92f
-        selected -> 0.55f
-        enabled -> 0.55f
-        else -> 0.30f
-    }
-
     Text(
         text = text,
         style = MiuixTheme.textStyles.body2,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        color = textColor,
+        color = if (selected) colorScheme.onPrimary else colorScheme.onSurface,
         maxLines = 1,
         modifier = Modifier
-            .then(if (enabled) Modifier.pressScale(hapticFeedback = false) else Modifier)
+            .pressScale(hapticFeedback = false)
             .glassCapsuleSurface(
                 tint = if (selected) colorScheme.primary else colorScheme.surfaceContainer,
-                tintAlpha = tintAlpha,
+                tintAlpha = if (selected) 0.92f else 0.55f,
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
 }

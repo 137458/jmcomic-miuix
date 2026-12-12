@@ -247,14 +247,16 @@ class BrowseScaffoldTest {
         assertEquals(BrowseTime.WEEK, harness.state.time)
         assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
         assertFalse(harness.state.canSelectAllOrders)
+        assertFalse(harness.state.showOrderFilter)
 
         // 本周下切到其他排序应被拦截，避免向服务端发送无效组合
         harness.state.selectOrder(BrowseOrder.MOST_LIKED.apiValue)
         assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
 
-        // 切到「全部」后开放四项排序
+        // 切到「全部」后开放四项排序并显示下方排序条
         harness.state.selectTime(BrowseTime.ALL.apiValue)
         assertTrue(harness.state.canSelectAllOrders)
+        assertTrue(harness.state.showOrderFilter)
         harness.state.selectOrder(BrowseOrder.MOST_LIKED.apiValue)
         assertEquals(BrowseOrder.MOST_LIKED, harness.state.order)
         assertEquals(
@@ -262,9 +264,10 @@ class BrowseScaffoldTest {
             harness.state.filters.filter(BrowseMode.RANK),
         )
 
-        // 从「全部 · 最多喜欢」切回「今日」时自动锁回「最多观看」
+        // 从「全部 · 最多喜欢」切回「今日」时自动锁回「最多观看」并隐藏下方排序条
         harness.state.selectTime(BrowseTime.TODAY.apiValue)
         assertFalse(harness.state.canSelectAllOrders)
+        assertFalse(harness.state.showOrderFilter)
         assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
         assertEquals(BrowseOrder.MOST_VIEWED.apiValue, harness.state.pageKey.order)
         assertEquals(
@@ -564,6 +567,18 @@ class BrowseScaffoldTest {
 
         val loaded = assertIs<ListState.Loaded>(harness.state.feedState)
         assertEquals(listOf("a"), loaded.feed.items.map { it.id })
+        scope.cancel()
+    }
+
+    @Test
+    fun 分类模式始终显示底部排序栏且枚举下标越界安全返回空() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val harness = Harness(scope, mode = BrowseMode.CATEGORY)
+        assertTrue(harness.state.showOrderFilter)
+        assertNull(BrowseTime.entries.getOrNull(-1))
+        assertNull(BrowseTime.entries.getOrNull(BrowseTime.entries.size))
+        assertNull(BrowseOrder.entries.getOrNull(BrowseOrder.entries.size))
+        assertNull(BrowseCategory.entries.getOrNull(BrowseCategory.entries.size))
         scope.cancel()
     }
 }

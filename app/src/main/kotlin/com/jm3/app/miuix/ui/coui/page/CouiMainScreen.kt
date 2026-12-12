@@ -179,12 +179,14 @@ internal fun CouiMainScreen(
                                     deps = deps,
                                     mode = BrowseMode.CATEGORY,
                                     onOpenAlbum = nav::album,
+                                    onOpenWeeklyUpdates = nav::weeklyUpdates,
                                     onOpenLogin = nav::login,
                                 )
                                 2 -> CouiBrowseScreen(
                                     deps = deps,
                                     mode = BrowseMode.RANK,
                                     onOpenAlbum = nav::album,
+                                    onOpenWeeklyUpdates = nav::weeklyUpdates,
                                     onOpenLogin = nav::login,
                                 )
                                 else -> CouiMineScreen(

@@ -169,6 +169,9 @@ internal class BrowseScaffoldState internal constructor(
     /** 榜单在「全部」时间之外只允许按「最多观看」排序，避免服务端退回最新列表。 */
     val canSelectAllOrders: Boolean get() = mode != BrowseMode.RANK || time == BrowseTime.ALL
 
+    /** 是否展示底部排序筛选栏：仅分类模式与榜单「全部」时间展示，榜单其余时间隐藏。 */
+    val showOrderFilter: Boolean get() = canSelectAllOrders
+
     val clickPaging: Boolean get() = readPaginationMode() == PaginationMode.CLICK
 
     /** 分类树只用来渲染标签区块；拿不到时整块隐藏，不影响主列表。 */

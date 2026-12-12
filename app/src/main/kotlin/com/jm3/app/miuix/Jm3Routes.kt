@@ -31,6 +31,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object Week : Route
 
+    /** 每周连载更新（对应 serialization 分页接口）。 */
+    @Serializable
+    data object WeeklyUpdates : Route
+
     /** 站内信箱/通知。 */
     @Serializable
     data object Notifications : Route
