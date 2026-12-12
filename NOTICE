@@ -8,7 +8,7 @@ JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用 ID �
 
 ## 第三方源码文件
 
-`app/src/main/kotlin/com/jm3/app/miuix/ui/` 目录下共 177 个 Kotlin 文件。其中 70 个保留 SPDX 许可标识头：69 个标注 `Apache-2.0`，1 个标注 `ISC`。其余 107 个文件无 SPDX 标识，按 MIT 分发。
+`app/src/main/kotlin/com/jm3/app/miuix/ui/` 目录下共 180 个 Kotlin 文件。其中 70 个保留 SPDX 许可标识头：69 个标注 `Apache-2.0`，1 个标注 `ISC`。其余 110 个文件无 SPDX 标识，按 MIT 分发。
 
 ### Apache License 2.0 标注文件
 
@@ -26,19 +26,18 @@ JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用 ID �
 
 按文件头注释，`glass/` 下 5 个文件移植自 pixez-flutter-MIUIX。光学与物理内核注明来自 Kyant0/AndroidLiquidGlass。涉及文件：`DampedDragAnimation.kt`、`FloatingBottomBar.kt`、`FloatingBottomBarItems.kt`、`FloatingBottomBarLayers.kt`、`InteractiveHighlight.kt`。
 
-测试源码另有 28 个文件保留同一标识头，按目录汇总如下。下表路径相对于 `app/src/test/kotlin/com/jm3/app/miuix/`。
+测试源码另有 26 个文件保留同一标识头，按目录汇总如下。下表路径相对于 `app/src/test/kotlin/com/jm3/app/miuix/`。
 
 | 目录 | 文件数 |
 | :--- | ---: |
-| `data/history/` | 1 |
 | `ui/` | 5 |
 | `ui/coui/component/` | 4 |
-| `ui/coui/page/` | 14 |
+| `ui/coui/page/` | 13 |
 | `ui/favorites/` | 1 |
 | `ui/history/` | 1 |
 | `ui/tracking/` | 1 |
 | `ui/watchhistory/` | 1 |
-| 合计 | 28 |
+| 合计 | 26 |
 
 ### ISC License 标注文件
 

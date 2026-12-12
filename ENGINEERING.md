@@ -12,7 +12,7 @@
 ## 决策三问
 
 1. **分层归属**：能进 `:core` 的逻辑禁止写进 `:app`；能写成纯函数的判定禁止留在 Composable 内。`:core` 是纯 JVM 模块（`core/build.gradle.kts`），禁止引入 Android 类型。
-2. **可测路径**：判定、换算、状态机与编解码必须可测。现有 224 个测试类，其中 `:core` 82 个、`:app` 142 个。测不了说明分层有误，先拆层。
+2. **可测路径**：判定、换算、状态机与编解码必须可测。现有 223 个测试类，其中 `:core` 82 个、`:app` 141 个。测不了说明分层有误，先拆层。
 3. **红线冲击**：核对单一网关、单一状态真源、双皮肤组件隔离、阅读器手势优先级、Release 混淆与签名规则。
 
 ---
@@ -62,9 +62,9 @@
 - 新增 `appScope` 用法时，必须说明为何无法挂 `rememberCoroutineScope`。
 - 不引入 `ViewModel`。屏幕状态用 `remember` 与 `LaunchedEffect` 编排；状态复杂时抽纯 Kotlin 容器，例 `AlbumDetailStateHolder`。
 - 路由目标只在 `AppRoutes`（`ui/route/AppRoutes.kt`）拼装，构造只收 `push` 与 `replaceTop` 两个出口。
-- `AppRoutes` 对外提供 23 个语义动作，例 `album`、`reader`、`readerAt`、`nextChapter`（同层替换）与 `search`。动作表在 `Jm3App.kt` 中以 `remember(backStack)` 构造一次。
+- `AppRoutes` 对外提供 24 个语义动作，例 `album`、`reader`、`readerAt`、`nextChapter`（同层替换）、`weeklyUpdates` 与 `search`。动作表在 `Jm3App.kt` 中以 `remember(backStack)` 构造一次。
 - 屏幕只认语义动作，不拼 `Route`。屏幕形参统一为 `nav: AppRoutes`，见 `ui/MainScreen.kt`、`ui/AlbumDetailScreen.kt` 与 `ui/coui/page/CouiMainScreen.kt`。
-- `Jm3NavHost.kt` 有 22 个 `entry`，观看记录已并入 `Route.History`。除登录与更新外，每个 entry 的两种皮肤各传一次 `nav = nav`；`ui/MainScreen.kt` 再把它转发给四个页签。
+- `Jm3NavHost.kt` 有 23 个 `entry`，观看记录已并入 `Route.History`，每周连载更新已拆为独立二级页 `Route.WeeklyUpdates`。除登录与更新外，每个 entry 的两种皮肤各传一次 `nav = nav`；`ui/MainScreen.kt` 再把它转发给四个页签。
 - 路由改名、加参数或把二级页改成同层替换，只改表内一行，屏幕零改动。
 - 网关调用一律经 `AuthCall.call`（`core/src/main/kotlin/com/jm3/core/session/AuthCall.kt`）。禁止屏幕自写 `withContext(Dispatchers.IO)` 调网关，禁止跳过启动闸门与统一失效回调。
 
@@ -100,19 +100,19 @@
 - 缓存接口 `ListStateCache`（`ui/SessionCache.kt`）只有四个动作：`read`、`write`、`forget` 与 `hasPage`，由 `SessionCache` 承担。
 - 缓存只收 `ListLoadState.Loaded`。`remember` 先把 `loadingMore` 与 `loadMoreFailed` 归一。作废入口是 `forgetPages`（清全部账号仓）与 `clear`（两皮肤「我的」页登出成功后调用）。
 - 条目身份为 `AccountScopedKey`：`SessionCache` 在屏幕给的键前补一层 uid，读写经 `scoped` 每次动态取 `currentUid`，由 `bindAccount` 在组装期绑定（`ScreenDeps.kt`）。换账号读不到上一账号的仓，屏幕也不必知道当前 uid。
-- 键空间 `SessionListKey` 覆盖首页 feed、首页搜索、分类与分类标签（`browseTagCacheKey`、`BrowsePageKey`）与独立搜索页的四元组（`Search`）。
+- 键空间 `SessionListKey` 覆盖首页 feed、首页搜索、分类与分类标签（`browseTagCacheKey`、`BrowsePageKey`）、每周连载更新（`WeeklyUpdates`）与独立搜索页的四元组（`Search`）。
 - 缓存命中即铺首帧、**不补拉**：首拉只在 `state !is ListLoadState.Loaded` 时触发（`ui/SearchScreen.kt`、`ui/coui/page/CouiSearchScreen.kt`）。刷新靠下拉刷新或改筛选条件。COUI 皮肤无下拉刷新容器（见附录 B），命中后须改排序、时间或查询词才会重取。
 - 失败落点只有 `applyFailure`：`hasContent = pending.items.isNotEmpty() && (!replace || pulling || keepOnFailure)`。有内容时保留内容，并按请求类型分派页脚标记。
 - 刷新或跳页失败只 `copy(loadingMore = false)`，**禁止**置 `loadMoreFailed`。否则页脚误报「加载失败，点击重试」，且 `PagedFeed.shouldLoadMore`（`core/src/main/kotlin/com/jm3/core/paging/PagedFeed.kt`）会让触底翻页停摆。只有加载更多失败才调 `failLoadMore()`。
 - 无内容才整屏 `ListLoadState.Failed`，`sessionExpired` 取自 `planLoad` 的 `Expired` 相位。`goToPage` 传 `keepOnFailure = true`，因为用户点的是第 N 页，而非整屏重载。
-- 现有 15 处 `SessionListLoader` 构造，分布 13 个文件：
+- 现有 15 处 `SessionListLoader` 构造，分布 14 个文件：
     - `ui/home/HomeScaffold.kt`、`ui/browse/BrowseScaffold.kt`、`ui/BrowseScreen.kt`
     - `ui/favorites/FavoriteScaffold.kt`、`ui/FavoritesScreen.kt`、`ui/ForumScreen.kt`
-    - `ui/coui/page/CouiForumScreen.kt`、`ui/search/SearchScaffold.kt`、`ui/tasks/TasksScaffold.kt`
-    - `ui/tracking/TrackingScaffold.kt`、`ui/watchhistory/WatchHistoryScaffold.kt`
-    - `ui/coui/page/CouiBrowseScreen.kt` 两处、`ui/coui/page/CouiLibraryScreen.kt` 两处
-- COUI 首页、收藏、任务、追踪与观看记录页不再自建 loader，改由同名共享骨架提供（附录 A 第 38 条）。其中观看记录页合并本地记录与云端记录双页签，共享 `HistoryScaffold` 与 `WatchHistoryScaffold`。
-- 其中 8 处注入会话缓存：`ui/home/HomeScaffold.kt` 两处、`ui/browse/BrowseScaffold.kt`、`ui/BrowseScreen.kt`、`ui/search/SearchScaffold.kt`、`ui/SearchScreen.kt`、`ui/coui/page/CouiBrowseScreen.kt`、`ui/coui/page/CouiSearchScreen.kt`。
+    - `ui/coui/page/CouiBrowseScreen.kt`、`ui/coui/page/CouiForumScreen.kt`、`ui/search/SearchScaffold.kt`
+    - `ui/tasks/TasksScaffold.kt`、`ui/tracking/TrackingScaffold.kt`、`ui/watchhistory/WatchHistoryScaffold.kt`
+    - `ui/weeklyupdates/WeeklyUpdatesScaffold.kt`、`ui/coui/page/CouiLibraryScreen.kt` 两处
+- COUI 首页、收藏、任务、追踪、观看记录与每周连载更新页不再自建 loader，改由同名共享骨架提供（附录 A 第 38 条）。其中观看记录页合并本地记录与云端记录双页签，共享 `HistoryScaffold` 与 `WatchHistoryScaffold`。
+- 其中 9 处注入会话缓存：`ui/home/HomeScaffold.kt` 两处、`ui/browse/BrowseScaffold.kt`、`ui/BrowseScreen.kt`、`ui/search/SearchScaffold.kt`、`ui/SearchScreen.kt`、`ui/coui/page/CouiBrowseScreen.kt`、`ui/coui/page/CouiSearchScreen.kt`、`ui/weeklyupdates/WeeklyUpdatesScaffold.kt`。
 - 禁止屏幕自持代次令牌，禁止自写 `beginLoadMore` 或失败分派顺序。
 - 屏幕禁止引用 `LOGIN_EXPIRED_MESSAGE`，也禁止自拼「保留内容 + Snackbar」分支。
 - 全仓 `planLoad` 与 `applyLoadPlan` 出现在 17 个生产文件：
@@ -297,8 +297,8 @@
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
 - **`:core`**：82 个测试类、791 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：142 个测试类、1,275 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：224 个测试类、2,066 个用例，0 失败、0 跳过。224 个 `TEST-*.xml` 与实测用例总数逐一对齐。
+- **`:app`**：141 个测试类、1,271 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：223 个测试类、2,062 个用例，0 失败、0 跳过。223 个 `TEST-*.xml` 与实测用例总数逐一对齐。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest` 与 `WeekScaffoldTest`。
 
@@ -307,9 +307,9 @@
 - `FavoriteScaffoldTest` 47、`AccountManagerTest` 39、`AlbumHeroHostTest` 37。
 - `MappersTest` 33、`AlbumHeroLogicTest` 31、`ReaderPageLogicTest` 31、`CheckInLoadPolicyTest` 30。
 - `SettingsScaffoldTest` 28、`ReaderProgressCodecTest` 27、`TasksScaffoldTest` 26、`CouiWorkCardLayoutTest` 26。
-- `ReaderEntryScaffoldTest` 25、`SearchScaffoldTest` 24、`BrowseScaffoldTest` 23、`ForumScaffoldTest` 23、`DownloadQueueTest` 23。
+- `ReaderEntryScaffoldTest` 25、`SearchScaffoldTest` 24、`BrowseScaffoldTest` 24、`ForumScaffoldTest` 23、`DownloadQueueTest` 23。
 - `ReaderZoomLogicTest` 22、`GatewayExtrasTest` 22、`MainScaffoldTest` 22、`SessionListLoaderTest` 22、`PagedFeedTest` 22。
-- `NotificationsScaffoldTest` 21、`CouiFeedPolicyTest` 21、`PagingBehaviorTest` 21。
+- `NotificationsScaffoldTest` 21、`PagingBehaviorTest` 21。
 
 ### 6.4 核心边界测试清单
 
@@ -398,13 +398,13 @@
 29. **阅读器会话状态收进 `ReaderSession`**：两皮肤共用同一状态机，恢复时序、跳页冻结、写盘闸门与预取去重只有一份；页码语义仍引用 `:core` 纯函数。
 30. **运行时能力与顶栏形态各收一处**：着色器能力只问 `isRuntimeShaderSupported`，顶栏玻璃形态只经 `resolveTopBarGlass` 解析一次。否则同一判断散在六个玻璃文件与绘制分支，降级档位会不一致。
 31. **测试替身按被测面收窄、越界即失败**：`:core` 用只实现 6 个方法的 `FakeSessionAuth`，`:app` 需整张网关时用 `FakeGateway`，未配置方法一律 `error`。替身不得返回兜底值，不得用反射代理按方法名分派。
-32. **路由目标集中在 `AppRoutes`、屏幕只表达语义**：`AppRoutes` 把 23 个语义动作与 `push`、`replaceTop` 两个出口封在一起，屏幕形参收成 `nav: AppRoutes`。否则各屏幕调用点各自拼 `Route`，改一次路由要扫全仓。语义动作也让「换章是同层替换」只在一处表达。
+32. **路由目标集中在 `AppRoutes`、屏幕只表达语义**：`AppRoutes` 把 24 个语义动作与 `push`、`replaceTop` 两个出口封在一起，屏幕形参收成 `nav: AppRoutes`。否则各屏幕调用点各自拼 `Route`，改一次路由要扫全仓。语义动作也让「换章是同层替换」只在一处表达。
 33. **分页取数编排收进 `SessionListLoader`**：请求代次、在途标记、翻页游标与失败落点只有一份，屏幕只提供 `fetchPage`、`idOf` 与 `notice` 三个洞。此前十余个列表页各持一份代次令牌与 `beginLoadMore` 顺序，漏一处就会出现旧结果盖新列表或页脚常转。
 34. **列表会话缓存只存已落定快照、按账号分仓**：`ListStateCache` 只收 `Loaded`，`remember` 先归一瞬时态，`SessionListLoader` 用 `seededSnapshot` 把它当首帧，故缓存不会把「加载中」或「页脚失败」带到下一次进入。条目身份由 `AccountScopedKey` 在键前补 uid，读写每次动态取当前账号，绑定点在 `ScreenDeps`。作废入口是 `forgetPages`（分页模式变化时清全部账号仓）与 `clear`（登出）。
 35. **阅读器共性收口到 `reader` 包**：两皮肤逐字重复的翻页、跳页、进度编排与双页同框、边缘拖拽判定分别进 `ReaderActions`、`ReaderSpreadPage` 与 `ReaderEdgeDrag`。「两皮肤必须一致」的编排留在屏幕里必然漂移。
 36. **会话 Cookie 明文落盘是已知取舍**：`SessionStore` 把 `Jm3Session` 以 JSON 写入 `jm3_session`（`data/SessionStore.kt`），账号密码却经 Keystore 的 AES/GCM/256 加密（`data/CredentialStore.kt`），敏感度看似倒挂。实际威胁模型是 root 或调试镜像下的文件读取，此时 Keystore 密钥同样可取用，加密只换来启动期解封开销。云备份与设备迁移已由 `allowBackup=false` 与 `data_extraction_rules.xml` 排除。改动该取舍前须先证明威胁模型变化。
 37. **底部净空单一推导**：底栏 `contentPadding` 不再在 `BottomBarTokens` 注释里写 80、108 或 64 dp，而由 `bottomBarContentPaddingDp`（`BottomSpacing.kt`）按条高与形态算出；COUI 页、FAB 与玻璃首页的额外净空同处推导。`BottomClearance` 及其测试整体删除，避免两套公式漂移。
-38. **双皮肤同名页共享骨架、视觉各留皮肤**：同名页面（首页、搜索、作品详情、分类浏览、收藏、论坛、更新、通知、观看记录〔本地 `HistoryScaffold` 与云端 `WatchHistoryScaffold` 双页签〕、每周连载、任务、书架、追踪、我的、个人资料、登录、阅读器入口、主框架与设置页）的共性收进同包 `XxxScaffold.kt`。
+38. **双皮肤同名页共享骨架、视觉各留皮肤**：同名页面（首页、搜索、作品详情、分类浏览、收藏、论坛、更新、通知、观看记录〔本地 `HistoryScaffold` 与云端 `WatchHistoryScaffold` 双页签〕、每周必看、每周连载更新、任务、书架、追踪、我的、个人资料、登录、阅读器入口、主框架与设置页）的共性收进同包 `XxxScaffold.kt`。
     - 收纳内容：加载编排、失败归类、翻页语义、弹窗与确认流状态、逐字文案常量。
     - 骨架形态：`internal class XxxScaffoldState` 加 `rememberXxxScaffoldState`、纯函数与常量，零皮肤控件，仅 `SnackbarHostState` 类型入参。搜索页例外，只有 `SearchCriteria` 与 `SearchInputState` 纯状态机。
     - 皮肤侧只保留 `@Composable` 布局与控件选择，可见差异用显式参数或枚举表达（如 `HomePaginationReload`、`TrackingUndoReload`、`SettingsOptions`）。
