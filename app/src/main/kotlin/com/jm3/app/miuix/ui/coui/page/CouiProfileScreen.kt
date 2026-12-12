@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -55,6 +52,7 @@ import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
+import com.itos.coui.textfield.TextField
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
@@ -66,7 +64,6 @@ import com.jm3.app.miuix.ui.profile.ProfileUiState
 import com.jm3.app.miuix.ui.profile.options
 import com.jm3.app.miuix.ui.profile.rememberProfileScaffoldState
 import com.jm3.app.miuix.ui.coui.component.CouiSectionTitleText
-import com.jm3.app.miuix.ui.coui.component.CouiBodyText
 import com.jm3.app.miuix.ui.coui.component.CouiAppScaffold
 import com.jm3.app.miuix.ui.coui.component.CouiAvatar
 import com.jm3.app.miuix.ui.coui.component.CouiErrorGroup
@@ -84,9 +81,6 @@ import com.jm3.app.miuix.ui.readableWidth
 import com.jm3.app.miuix.ui.route.AppRoutes
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-
-/** 输入行与卡片同源的圆角：由库的卡片半径派生，避免另写字面量。 */
-private val ProfileInputShape = CouiShape(radius = CouiPageDefaults.shape.radius / 2)
 
 /**
  * COUI 个人资料页：顶部头图卡 + 四组资料行。
@@ -356,7 +350,7 @@ private fun ProfileReadonlyRow(label: String, value: String) {
     )
 }
 
-/** 自由文本输入行：Label 在上、输入框在下，多行字段给更高的触区。 */
+/** 自由文本输入行：复用 COUI TextField 排版与自适应高度。 */
 @Composable
 private fun ProfileFieldRow(
     fields: MutableMap<String, String>,
@@ -365,44 +359,14 @@ private fun ProfileFieldRow(
     placeholder: String = "",
     multiline: Boolean = false,
 ) {
-    val scheme = CouiKitTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ProfileRowSummary(label)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ProfileInputShape)
-                .background(scheme.onSurface.copy(alpha = 0.06f))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            BasicTextField(
-                value = fields[key].orEmpty(),
-                onValueChange = { fields[key] = it },
-                textStyle = CouiKitTheme.typography.body.copy(color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (multiline) 64.dp else 22.dp),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (fields[key].isNullOrEmpty() && placeholder.isNotEmpty()) {
-                            CouiBodyText(
-                                text = placeholder,
-                                color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                textAlign = TextAlign.Start,
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
-            )
-        }
-    }
+    TextField(
+        value = fields[key].orEmpty(),
+        onValueChange = { fields[key] = it },
+        title = label,
+        placeholder = placeholder.takeIf { it.isNotEmpty() },
+        minLines = if (multiline) 3 else 1,
+        maxLines = if (multiline) 6 else 1,
+    )
 }
 
 /** 枚举字段行：整行是锚点，点开贴着本行弹出选项菜单。 */

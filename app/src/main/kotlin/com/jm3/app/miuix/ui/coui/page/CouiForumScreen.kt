@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +48,7 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.text.rememberCouiTextStyle
+import com.itos.coui.textfield.UnderlinedTextField
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.AlbumCoverImage
@@ -60,8 +58,6 @@ import com.jm3.app.miuix.ui.albumHeroCover
 import com.jm3.app.miuix.ui.components.COMMENT_REPLY_MAX_LENGTH
 import com.jm3.app.miuix.ui.rememberSavedDialogDraft
 import com.jm3.app.miuix.ui.GlassSnackbarHost
-import com.jm3.app.miuix.ui.coui.component.CouiBodyText
-import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
 import com.jm3.app.miuix.ui.coui.component.CouiCommentRow
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiFeedRefreshAction
@@ -712,42 +708,17 @@ private fun CouiForumInputDialog(
         // 回复框是多行输入，贴底弹出更符合"从下往上写"的直觉；显式声明以免依赖库默认值
         placement = CouiDialogPlacement.Bottom,
     ) {
-        Column(
+        UnderlinedTextField(
+            value = draft,
+            onValueChange = { draft = it.take(COMMENT_REPLY_MAX_LENGTH) },
+            placeholder = placeholder,
+            clearable = true,
+            counter = draft.length.toString() + "/" + COMMENT_REPLY_MAX_LENGTH,
+            minLines = 4,
+            maxLines = 8,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 8.dp),
-        ) {
-            BasicTextField(
-                value = draft,
-                onValueChange = { draft = it.take(COMMENT_REPLY_MAX_LENGTH) },
-                textStyle = rememberCouiBodyTextStyle().copy(color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 96.dp)
-                    .clip(CouiShape(radius = 16.dp, cornerWeight = 3f))
-                    .background(scheme.container)
-                    .padding(12.dp),
-                decorationBox = { innerTextField ->
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        if (draft.isEmpty()) {
-                            CouiBodyText(
-                                text = placeholder,
-                                color = scheme.onSurfaceVariant,
-                                textAlign = TextAlign.Start,
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
-            )
-            Text(
-                text = draft.length.toString() + "/" + COMMENT_REPLY_MAX_LENGTH,
-                kind = CouiTextKind.GroupFooter,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
+                .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 4.dp),
+        )
     }
 }

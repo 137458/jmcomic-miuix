@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,6 +73,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.button.Button
+import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionColors
 import com.itos.coui.dialog.CouiDialogActionStyle
@@ -96,6 +100,7 @@ import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.text.rememberCouiTextStyle
+import com.itos.coui.textfield.UnderlinedTextField
 import com.itos.coui.theme.CouiColorScheme
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
@@ -511,7 +516,8 @@ internal fun Modifier.couiSwitchRow(
         )
 }
 
-// coui-0.0.1-alpha20 未公开次级按钮色板工厂（DialogButtonDefaults 为库内 internal），此处按库次级表面规范显式命名。
+// 17.0.x 起的 CouiButtonDefaults.secondaryColors(dark) 不区分 hasMaterial 材质半透底且为 @Composable，
+// 此处保留纯函数构造以支持非 Compose 单测并严格区分材质与实色四态表面。
 private val CouiDialogSecondarySurfaceMaterialDark = Color(0x33FFFFFF)
 private val CouiDialogSecondarySurfaceMaterialLight = Color(0xA6FFFFFF)
 private val CouiDialogSecondarySurfaceSolidDark = Color(0xFF353535)
@@ -554,6 +560,50 @@ internal fun couiDestructiveSecondaryAction(
         ),
         onClick = onClick,
     )
+}
+
+/**
+ * 评论/讨论内联输入面板：复用 COUI-Kit 原生下划线输入行（自带清除与字数计数）与原生胶囊主按钮。
+ */
+@Composable
+internal fun CouiInlineCommentComposer(
+    text: String,
+    maxLength: Int,
+    placeholder: String,
+    busy: Boolean,
+    onTextChange: (String) -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    idleLabel: String = "发表",
+    busyLabel: String = "发表中…",
+    contentPadding: PaddingValues = PaddingValues(vertical = 8.dp),
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        UnderlinedTextField(
+            value = text,
+            onValueChange = onTextChange,
+            enabled = !busy,
+            clearable = true,
+            minLines = 3,
+            maxLines = 6,
+            placeholder = placeholder,
+            counter = "${text.length}/$maxLength",
+            contentPadding = contentPadding,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Button(
+                text = if (busy) busyLabel else idleLabel,
+                enabled = !busy && text.isNotBlank(),
+                style = CouiButtonStyle.Primary,
+                onClick = onSend,
+            )
+        }
+    }
 }
 
 /**

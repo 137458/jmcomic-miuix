@@ -1,6 +1,5 @@
 package com.jm3.app.miuix.ui.coui.page
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,12 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.itos.coui.checkbox.Checkbox
@@ -26,20 +22,18 @@ import com.itos.coui.dialog.Dialog
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Item
-import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.slider.Slider
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.jm3.app.miuix.ui.components.COMMENT_REPLY_MAX_LENGTH
 import com.jm3.app.miuix.ui.coui.component.CouiBodyText
-import com.jm3.app.miuix.ui.coui.component.CouiCommentFieldShape
 import com.jm3.app.miuix.ui.coui.component.CouiCommentRow
 import com.jm3.app.miuix.ui.coui.component.CouiMinTouchTarget
 import com.jm3.app.miuix.ui.coui.component.couiDialogListMaxHeight
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
 import com.jm3.app.miuix.ui.coui.component.couiPressable
-import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
+import com.jm3.app.miuix.ui.coui.component.CouiInlineCommentComposer
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiStrings
 import com.jm3.core.model.Chapter
@@ -396,57 +390,15 @@ internal fun ReaderCommentComposer(
         }
         return
     }
-    // 空内容时输入框自身没有占位能力，这里叠一层说明文字当占位
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CouiCommentFieldShape)
-            .background(scheme.container)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        if (text.isEmpty()) {
-            CouiBodyText(text = "说点什么…", color = scheme.onSurfaceVariant)
-        }
-        BasicTextField(
-            value = text,
-            onValueChange = onTextChange,
-            modifier = Modifier.fillMaxWidth(),
-            textStyle = rememberCouiBodyTextStyle().copy(color = scheme.onSurface),
-            cursorBrush = SolidColor(scheme.accent),
-        )
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text.length.toString() + "/" + COMMENT_REPLY_MAX_LENGTH,
-            kind = CouiTextKind.GroupFooter,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        val enabled = !busy && text.isNotBlank()
-        // 底色经 backgroundColor 交给 couiPressable，确保 48dp 触区不把可见胶囊撑大
-        Box(
-            modifier = Modifier
-                .couiPressable(
-                    shape = CouiCapsuleShape,
-                    backgroundColor = if (enabled) scheme.accent else scheme.outlineVariant,
-                    spotlight = if (enabled) SpotlightPreset.OpaqueMedium1 else null,
-                    enabled = enabled,
-                    minTouchTarget = CouiMinTouchTarget,
-                    onClick = onSend,
-                )
-                .padding(horizontal = 16.dp, vertical = 7.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = if (busy) "发送中…" else "发表",
-                kind = CouiTextKind.ItemValue,
-                color = if (enabled) scheme.onAccent else scheme.onSurfaceVariant,
-            )
-        }
-    }
+    CouiInlineCommentComposer(
+        text = text,
+        maxLength = COMMENT_REPLY_MAX_LENGTH,
+        placeholder = "说点什么…",
+        busy = busy,
+        onTextChange = onTextChange,
+        onSend = onSend,
+        busyLabel = "发送中…",
+    )
 }
 
 /** 评论弹窗的加载/失败/空态占位：失败时整行可点重试。 */

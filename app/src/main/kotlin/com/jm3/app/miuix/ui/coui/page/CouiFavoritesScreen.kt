@@ -2,7 +2,6 @@
 
 package com.jm3.app.miuix.ui.coui.page
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,8 +19,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,10 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +44,7 @@ import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.CouiSingleChoiceItem
 import com.itos.coui.dialog.Dialog
+import com.itos.coui.dialog.InputDialog
 import com.itos.coui.dialog.SingleChoiceDialog
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.CouiPageDefaults
@@ -56,8 +57,6 @@ import com.jm3.app.miuix.ScreenDeps
 import com.jm3.app.miuix.ui.GlassSnackbarHost
 import com.jm3.app.miuix.ui.LocalWideLayout
 import com.jm3.app.miuix.ui.authorNames
-import com.jm3.app.miuix.ui.coui.component.CouiBodyText
-import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
 import com.jm3.app.miuix.ui.coui.component.CouiAutoLoadMoreEffect
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiErrorGroup
@@ -95,6 +94,7 @@ import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_ID
 import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_NAME_LABEL
 import com.jm3.app.miuix.ui.favorites.FAVORITE_MOVE_EMPTY_HINT
 import com.jm3.app.miuix.ui.favorites.FAVORITE_MOVE_TITLE
+import com.jm3.app.miuix.ui.favorites.FAVORITE_NAME_LIMIT
 import com.jm3.app.miuix.ui.favorites.FAVORITE_TAB_FOLDERS
 import com.jm3.app.miuix.ui.favorites.FAVORITE_TAB_TAGS
 import com.jm3.app.miuix.ui.favorites.FAVORITE_TAG_NAME_LABEL
@@ -107,7 +107,6 @@ import com.jm3.app.miuix.ui.list.ListLoadState
 import com.jm3.app.miuix.ui.readableWidth
 import com.jm3.app.miuix.ui.rememberSyncedTabPagerState
 import com.jm3.app.miuix.ui.route.AppRoutes
-import com.jm3.app.miuix.ui.skin.LocalSkin
 import com.jm3.core.model.SearchResult
 import com.jm3.core.model.TagFavorite
 import com.jm3.core.paging.pagerTargetPage
@@ -116,6 +115,11 @@ import com.jm3.core.settings.PaginationMode
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+
+/** 收藏夹与标签名称的字数上限：超出部分直接截掉，与骨架 `take(FAVORITE_NAME_LIMIT)` 同一档。 */
+private val FavoriteNameLimitTransformation = InputTransformation {
+    if (length > FAVORITE_NAME_LIMIT) replace(FAVORITE_NAME_LIMIT, length, "")
+}
 
 /**
  * 我的收藏（COUI 栅格版）：收藏夹与标签收藏两个分段，参数与旧 Miuix 页一比一。
@@ -468,10 +472,18 @@ internal fun CouiFavoritesScreen(
             val retainedFolderMode = rememberRetainedTarget(folderOps.dialogMode)
             if (retainedFolderMode != null) {
                 val creating = retainedFolderMode.first
-                Dialog(
-                    onDismissRequest = { state.dismissFolderDialogs() },
+                val folderNameEditor = rememberTextFieldState()
+                // 草稿仍由骨架状态持有：开窗时灌进编辑状态，之后每次编辑回写骨架
+                LaunchedEffect(folderOps.dialogVisible) {
+                    if (folderOps.dialogVisible) folderNameEditor.setTextAndPlaceCursorAtEnd(folderOps.nameInput)
+                }
+                LaunchedEffect(folderNameEditor) {
+                    snapshotFlow { folderNameEditor.text.toString() }.collect(state::setFolderName)
+                }
+                InputDialog(
                     visible = folderOps.dialogVisible,
-                    material = couiDialogMaterial(),
+                    state = folderNameEditor,
+                    onDismissRequest = { state.dismissFolderDialogs() },
                     confirmAction = CouiDialogAction(
                         text = if (creating) FAVORITE_CREATE_CONFIRM else FAVORITE_EDIT_CONFIRM,
                         onClick = { state.submitFolderDialog() },
@@ -479,21 +491,23 @@ internal fun CouiFavoritesScreen(
                         style = CouiDialogActionStyle.Primary,
                         colors = CouiDialogDefaults.primaryActionColors(scheme.accent),
                     ),
-                    title = if (creating) FAVORITE_ADD_FOLDER_TITLE else FAVORITE_EDIT_FOLDER_TITLE,
                     dismissAction = CouiDialogAction(
                         text = FAVORITE_CANCEL_LABEL,
                         onClick = { state.dismissFolderDialogs() },
                         style = CouiDialogActionStyle.Secondary,
                     ),
-                    placement = CouiDialogPlacement.Bottom,
-                ) {
-                    CouiFavoritesTextField(
-                        value = folderOps.nameInput,
-                        onValueChange = state::setFolderName,
-                        placeholder = FAVORITE_FOLDER_NAME_LABEL,
-                    )
-                    CouiFavoritesInlineError(message = folderOps.errorMessage, color = destructive)
-                }
+                    dark = CouiKitTheme.isDark,
+                    title = if (creating) FAVORITE_ADD_FOLDER_TITLE else FAVORITE_EDIT_FOLDER_TITLE,
+                    message = folderOps.errorMessage,
+                    placeholder = FAVORITE_FOLDER_NAME_LABEL,
+                    counter = folderNameEditor.text.length.toString() + "/" + FAVORITE_NAME_LIMIT,
+                    counterIsError = folderOps.errorMessage != null,
+                    colors = CouiDialogDefaults.themeColors(CouiKitTheme.isDark).let { base ->
+                        if (folderOps.errorMessage != null) base.copy(message = base.destructive) else base
+                    },
+                    material = couiDialogMaterial(),
+                    inputTransformation = FavoriteNameLimitTransformation,
+                )
             }
 
             val deleting = rememberRetainedTarget(folderOps.deleteTarget)
@@ -589,10 +603,17 @@ internal fun CouiFavoritesScreen(
             }
 
             val tagOps = state.tagOps
-            Dialog(
-                onDismissRequest = { state.dismissTagAdd() },
+            val tagNameEditor = rememberTextFieldState()
+            LaunchedEffect(tagOps.addVisible) {
+                if (tagOps.addVisible) tagNameEditor.setTextAndPlaceCursorAtEnd(tagOps.input)
+            }
+            LaunchedEffect(tagNameEditor) {
+                snapshotFlow { tagNameEditor.text.toString() }.collect(state::setTagInput)
+            }
+            InputDialog(
                 visible = tagOps.addVisible,
-                material = couiDialogMaterial(),
+                state = tagNameEditor,
+                onDismissRequest = { state.dismissTagAdd() },
                 confirmAction = CouiDialogAction(
                     text = FAVORITE_ADD_CONFIRM,
                     onClick = { state.submitTag() },
@@ -600,22 +621,24 @@ internal fun CouiFavoritesScreen(
                     style = CouiDialogActionStyle.Primary,
                     colors = CouiDialogDefaults.primaryActionColors(scheme.accent),
                 ),
-                title = FAVORITE_ADD_TAG_TITLE,
                 dismissAction = CouiDialogAction(
                     text = FAVORITE_CANCEL_LABEL,
                     onClick = { state.dismissTagAdd() },
                     enabled = !tagOps.busy,
                     style = CouiDialogActionStyle.Secondary,
                 ),
-                placement = CouiDialogPlacement.Bottom,
-            ) {
-                CouiFavoritesTextField(
-                    value = tagOps.input,
-                    onValueChange = state::setTagInput,
-                    placeholder = FAVORITE_TAG_NAME_LABEL,
-                )
-                CouiFavoritesInlineError(message = tagOps.errorMessage, color = destructive)
-            }
+                dark = CouiKitTheme.isDark,
+                title = FAVORITE_ADD_TAG_TITLE,
+                message = tagOps.errorMessage,
+                placeholder = FAVORITE_TAG_NAME_LABEL,
+                counter = tagNameEditor.text.length.toString() + "/" + FAVORITE_NAME_LIMIT,
+                counterIsError = tagOps.errorMessage != null,
+                colors = CouiDialogDefaults.themeColors(CouiKitTheme.isDark).let { base ->
+                    if (tagOps.errorMessage != null) base.copy(message = base.destructive) else base
+                },
+                material = couiDialogMaterial(),
+                inputTransformation = FavoriteNameLimitTransformation,
+            )
 
             val deletingTag = rememberRetainedTarget(tagOps.deleteTarget)
             if (deletingTag != null) {
@@ -741,44 +764,6 @@ private fun CouiFavoritesDeleteBadge(
             contentDescription = contentDescription,
             modifier = Modifier.size(14.dp),
             tint = scheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** 弹窗里的单行输入框：空值时显示占位文案。 */
-@Composable
-private fun CouiFavoritesTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-) {
-    val scheme = CouiKitTheme.colorScheme
-    val shape = RoundedCornerShape(LocalSkin.current.shapes.controlCorner)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 8.dp)
-            .clip(shape)
-            .background(scheme.container)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        if (value.isEmpty()) {
-            CouiBodyText(
-                text = placeholder,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Start,
-            )
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = rememberCouiBodyTextStyle().copy(color = scheme.onSurface),
-            cursorBrush = SolidColor(scheme.accent),
-            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

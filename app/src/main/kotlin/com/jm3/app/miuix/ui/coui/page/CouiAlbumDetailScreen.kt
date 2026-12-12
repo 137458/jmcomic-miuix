@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -42,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -68,6 +66,7 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
+import com.itos.coui.textfield.UnderlinedTextField
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
@@ -97,17 +96,16 @@ import com.jm3.app.miuix.ui.favorites.favoriteFolderOptions
 import com.jm3.app.miuix.ui.favorites.favoriteMovableFolders
 import com.jm3.app.miuix.ui.coui.component.CouiSectionTitleText
 import com.jm3.app.miuix.ui.coui.component.CouiBodyText
-import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
 import com.jm3.app.miuix.ui.coui.component.COUI_COMMENT_MAX_INDENT_DEPTH
 import com.jm3.app.miuix.ui.coui.component.CouiAppScaffold
 import com.jm3.app.miuix.ui.coui.component.CouiDetailSplitHandle
-import com.jm3.app.miuix.ui.coui.component.CouiCommentFieldShape
 import com.jm3.app.miuix.ui.coui.component.CouiCommentRow
 import com.jm3.app.miuix.ui.coui.component.CouiDetailActionTile
 import com.jm3.app.miuix.ui.coui.component.CouiDetailButtonShape
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiGroupRow
 import com.jm3.app.miuix.ui.coui.component.CouiGroupTitle
+import com.jm3.app.miuix.ui.coui.component.CouiInlineCommentComposer
 import com.jm3.app.miuix.ui.coui.component.CouiHeaderCapsuleAction
 import com.jm3.app.miuix.ui.coui.component.CouiLoadMoreFooter
 import com.jm3.app.miuix.ui.coui.component.CouiLoadingGroup
@@ -120,8 +118,6 @@ import com.jm3.app.miuix.ui.coui.component.CouiTopBarAction
 import com.jm3.app.miuix.ui.coui.component.CouiTopBarBackButton
 import com.jm3.app.miuix.ui.coui.component.CouiTopBarTitle
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
-import com.jm3.app.miuix.ui.coui.component.couiDialogSurfaceBorder
-import com.jm3.app.miuix.ui.coui.component.couiDialogSurfaceColor
 import com.jm3.app.miuix.ui.coui.component.couiTopAppBarColors
 import com.jm3.app.miuix.ui.coui.component.couiPressable
 import com.jm3.app.miuix.ui.coui.component.rememberCouiImeOccupiesPage
@@ -623,51 +619,6 @@ private fun CouiAlbumDetailScreenBody(
                 onSend = stateHolder::sendReply,
             )
         }
-    }
-}
-
-/** 胶囊动作：收藏/喜欢/追更/下载与评论发表共用，选中态用强调色实底。 */
-@Composable
-private fun CouiCapsuleAction(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    accent: Boolean = false,
-) {
-    val scheme = CouiKitTheme.colorScheme
-    val background = when {
-        !enabled -> scheme.onSurface.copy(alpha = 0.06f)
-        accent -> scheme.accent
-        else -> scheme.onSurface.copy(alpha = 0.08f)
-    }
-    val contentColor = when {
-        !enabled -> scheme.onSurface.copy(alpha = 0.38f)
-        accent -> scheme.onAccent
-        else -> scheme.onSurface
-    }
-    Box(
-        modifier = modifier
-            .heightIn(min = 34.dp)
-            .couiPressable(
-                shape = CouiCapsuleShape,
-                backgroundColor = background,
-                // 强调色实底按库的主按钮口径取 OpaqueMedium1，浅底胶囊用 ChipTab
-                spotlight = if (accent) SpotlightPreset.OpaqueMedium1 else SpotlightPreset.ChipTab,
-                enabled = enabled,
-                scaleOnPress = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            kind = CouiTextKind.ItemValue,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -1257,56 +1208,15 @@ private fun CouiCommentComposer(
         )
         return
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        BasicTextField(
-            value = text,
-            onValueChange = onTextChange,
-            textStyle = rememberCouiBodyTextStyle().copy(color = scheme.onSurface),
-            cursorBrush = SolidColor(scheme.accent),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 84.dp)
-                .clip(CouiCommentFieldShape)
-                .background(scheme.background)
-                .border(0.5.dp, scheme.outlineVariant, CouiCommentFieldShape)
-                .padding(12.dp),
-            decorationBox = { innerTextField ->
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    if (text.isEmpty()) {
-                        CouiBodyText(
-                            text = "写下你的评论（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
-                            color = scheme.onSurfaceVariant,
-                            textAlign = TextAlign.Start,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "${text.length}/$COMMENT_REPLY_MAX_LENGTH",
-                kind = CouiTextKind.GroupFooter,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Start,
-            )
-            CouiCapsuleAction(
-                text = if (busy) "发表中…" else "发表",
-                accent = true,
-                enabled = !busy && text.isNotBlank(),
-                onClick = onSend,
-            )
-        }
-    }
+    CouiInlineCommentComposer(
+        text = text,
+        maxLength = COMMENT_REPLY_MAX_LENGTH,
+        placeholder = "写下你的评论（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
+        busy = busy,
+        onTextChange = onTextChange,
+        onSend = onSend,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
 /** 收藏夹选择弹窗：未收藏=加入，已收藏=移动，底部提供取消收藏。 */
@@ -1436,44 +1346,18 @@ private fun CouiReplyDialog(
         material = couiDialogMaterial(),
         title = if (retainedAuthor != null) "回复 $retainedAuthor" else "回复",
     ) {
-        Column(
+        UnderlinedTextField(
+            value = replyText,
+            onValueChange = { replyText = couiClampCommentInput(it) },
+            placeholder = "写下你的回复（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
+            clearable = true,
+            counter = "${replyText.length}/$COMMENT_REPLY_MAX_LENGTH",
+            minLines = 4,
+            maxLines = 8,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 8.dp),
-        ) {
-            BasicTextField(
-                value = replyText,
-                onValueChange = { replyText = couiClampCommentInput(it) },
-                textStyle = rememberCouiBodyTextStyle().copy(color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 96.dp)
-                    .clip(CouiCommentFieldShape)
-                    .background(couiDialogSurfaceColor())
-                    .border(couiDialogSurfaceBorder(), CouiCommentFieldShape)
-                    .padding(12.dp),
-                decorationBox = { innerTextField ->
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        if (replyText.isEmpty()) {
-                            CouiBodyText(
-                                text = "写下你的回复（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
-                                color = scheme.onSurfaceVariant,
-                                textAlign = TextAlign.Start,
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
-            )
-            Text(
-                text = "${replyText.length}/$COMMENT_REPLY_MAX_LENGTH",
-                kind = CouiTextKind.GroupFooter,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
+                .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 4.dp),
+        )
     }
 }
 

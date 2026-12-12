@@ -2,7 +2,6 @@
 
 package com.jm3.app.miuix.ui.coui.page
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,8 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -49,10 +45,10 @@ import com.itos.coui.menu.Menu
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.scroll.couiVerticalScroll
-import com.itos.coui.shape.CouiShape
 import com.itos.coui.slider.Slider
 import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
+import com.itos.coui.textfield.UnderlinedTextField
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiColor
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
@@ -101,9 +97,6 @@ import com.jm3.core.settings.ThemeMode
 import com.jm3.core.settings.UiSkin
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-
-/** 输入框与卡片同源的圆角：由库的卡片半径派生，避免另写字面量。 */
-private val SettingsInputShape = CouiShape(radius = CouiPageDefaults.shape.radius / 2)
 
 /**
  * COUI 设置页：整页按 COUI-Kit 原厂语言重做，业务语义与存储完全沿用现有实现。
@@ -479,41 +472,19 @@ internal fun CouiSettingsScreen(
                 style = CouiDialogActionStyle.Secondary,
             ),
         ) {
-            Box(
+            UnderlinedTextField(
+                value = scaffold.domainsInput.value,
+                onValueChange = { scaffold.domainsInput.value = it },
+                enabled = !scaffold.applying.value,
+                placeholder = SettingsSections.customDomainsPlaceholder,
+                clearable = true,
+                minLines = 3,
+                maxLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 8.dp)
-                    .clip(SettingsInputShape)
-                    .background(scheme.onSurface.copy(alpha = 0.06f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-                    .heightIn(min = 96.dp, max = 180.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                BasicTextField(
-                    value = scaffold.domainsInput.value,
-                    onValueChange = { scaffold.domainsInput.value = it },
-                    enabled = !scaffold.applying.value,
-                    textStyle = CouiKitTheme.typography.body.copy(color = scheme.onSurface),
-                    cursorBrush = SolidColor(scheme.accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 76.dp)
-                        .semantics { contentDescription = SettingsSections.customDomainsTitle },
-                    decorationBox = { innerTextField ->
-                        Box {
-                            if (scaffold.domainsInput.value.isEmpty()) {
-                                Text(
-                                    text = SettingsSections.customDomainsPlaceholder,
-                                    kind = CouiTextKind.ItemSummary,
-                                    color = scheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Start,
-                                )
-                            }
-                            innerTextField()
-                        }
-                    },
-                )
-            }
+                    .padding(horizontal = CouiDialogDefaults.buttonEdgePadding, vertical = 4.dp)
+                    .semantics { contentDescription = SettingsSections.customDomainsTitle },
+            )
         }
 
         // 隐藏诊断：版本号连点 5 次打开，只读汇总运行环境与线路状态

@@ -2,55 +2,41 @@
 
 package com.jm3.app.miuix.ui.coui.page
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.button.Button
+import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Group
-import com.itos.coui.layout.Item
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
-import com.itos.coui.shape.CouiCapsuleShape
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text
+import com.itos.coui.textfield.TextField
 import com.itos.coui.theme.CouiTheme as CouiKitTheme
-import com.jm3.app.miuix.ui.coui.component.CouiBodyText
-import com.jm3.app.miuix.ui.coui.component.CouiPrimaryActionButton
 import com.jm3.app.miuix.ui.coui.component.CouiScreenScaffold
-import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
 import com.jm3.app.miuix.ui.coui.theme.CouiTheme
 import com.jm3.app.miuix.ui.login.LOGIN_BUSY_LABEL
 import com.jm3.app.miuix.ui.login.LOGIN_SUBMIT_LABEL
 import com.jm3.app.miuix.ui.login.rememberLoginScaffoldState
 import com.jm3.app.miuix.ui.readableWidth
-import com.jm3.app.miuix.ui.skin.LocalSkin
 import com.jm3.core.session.AccountManager
 
 /**
@@ -85,55 +71,41 @@ internal fun CouiLoginScreen(
                         title = "账号信息",
                         modifier = Modifier.padding(top = CouiPageDefaults.groupSpacing),
                     ) {
-                        Item(
-                            title = {
-                                Text(
-                                    text = "用户名",
-                                    kind = CouiTextKind.ItemTitle,
-                                    textAlign = TextAlign.Start,
-                                )
+                        TextField(
+                            value = login.username,
+                            onValueChange = {
+                                login.username = it
+                                login.clearError()
                             },
-                            summary = {
-                                CouiLoginField(
-                                    value = login.username,
-                                    onValueChange = {
-                                        login.username = it
-                                        login.clearError()
-                                    },
-                                    placeholder = "请输入用户名",
-                                    label = "用户名",
-                                    enabled = !login.busy,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                )
-                            },
+                            title = "用户名",
+                            placeholder = "请输入用户名",
+                            enabled = !login.busy,
+                            maxLines = 1,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = "用户名" },
                         )
                         Divider()
-                        Item(
-                            title = {
-                                Text(
-                                    text = "密码",
-                                    kind = CouiTextKind.ItemTitle,
-                                    textAlign = TextAlign.Start,
-                                )
+                        TextField(
+                            value = login.password,
+                            onValueChange = {
+                                login.password = it
+                                login.clearError()
                             },
-                            summary = {
-                                CouiLoginField(
-                                    value = login.password,
-                                    onValueChange = {
-                                        login.password = it
-                                        login.clearError()
-                                    },
-                                    placeholder = "请输入密码",
-                                    label = "密码",
-                                    enabled = !login.busy,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Password,
-                                        imeAction = ImeAction.Done,
-                                    ),
-                                    keyboardActions = KeyboardActions(onDone = { login.submit() }),
-                                )
-                            },
+                            title = "密码",
+                            placeholder = "请输入密码",
+                            enabled = !login.busy,
+                            maxLines = 1,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { login.submit() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = "密码" },
                         )
                     }
                 }
@@ -156,69 +128,19 @@ internal fun CouiLoginScreen(
                                 vertical = CouiPageDefaults.groupSpacing,
                             ),
                     ) {
-                        CouiPrimaryActionButton(
-                            title = if (login.busy) LOGIN_BUSY_LABEL else LOGIN_SUBMIT_LABEL,
+                        Button(
+                            text = if (login.busy) LOGIN_BUSY_LABEL else LOGIN_SUBMIT_LABEL,
                             enabled = !login.busy,
-                            shape = CouiCapsuleShape,
+                            style = CouiButtonStyle.Primary,
                             onClick = { login.submit() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CouiLoginField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    label: String,
-    enabled: Boolean,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-) {
-    val scheme = CouiKitTheme.colorScheme
-    val shape = RoundedCornerShape(LocalSkin.current.shapes.controlCorner)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .clip(shape)
-            .background(scheme.onSurface.copy(alpha = 0.06f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            textStyle = rememberCouiBodyTextStyle().copy(color = scheme.onSurface),
-            cursorBrush = SolidColor(scheme.accent),
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = label },
-            decorationBox = { innerTextField ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) {
-                        CouiBodyText(
-                            text = placeholder,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Start,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
-        )
     }
 }
