@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.basic.VerticalScrollBar
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
  * 列表加载更多三态：加载中 / 出错重试 / 没有更多了；与 HyperOS 加载反馈一致。
@@ -146,7 +147,8 @@ fun TrackedLazyColumn(
     Box(modifier = modifier) {
         LazyColumn(
             state = state,
-            modifier = Modifier.fillMaxSize(),
+            // 滚到首尾时由 Miuix 给一次触觉反馈，各页不再自己补
+            modifier = Modifier.fillMaxSize().scrollEndHaptic(),
             contentPadding = contentPadding,
             content = content,
         )

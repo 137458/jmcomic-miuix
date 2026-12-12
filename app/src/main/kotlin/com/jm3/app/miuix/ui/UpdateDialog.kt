@@ -1,6 +1,5 @@
 package com.jm3.app.miuix.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.Dialog as CouiDialog
 import com.itos.coui.effect.CouiContourStyle
 import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.layout.Divider
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
@@ -62,6 +62,7 @@ import com.jm3.core.update.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -178,12 +179,12 @@ internal fun MarkdownNotes(
                 is MarkdownBlock.Heading -> NotesHeading(heading = block, notesStyle = notesStyle)
                 is MarkdownBlock.Bullet -> NotesListItem(prefix = "·", text = block.text, notesStyle = notesStyle)
                 is MarkdownBlock.Ordered -> NotesListItem(prefix = "${block.number}.", text = block.text, notesStyle = notesStyle)
-                MarkdownBlock.Divider -> Box(
+                MarkdownBlock.Divider -> HorizontalDivider(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .height(0.5.dp)
-                        .background(notesStyle.dividerColor),
+                        .padding(vertical = 4.dp),
+                    thickness = 0.5.dp,
+                    color = notesStyle.dividerColor,
                 )
                 is MarkdownBlock.Paragraph -> InlineCodeText(
                     text = rememberNotesInline(text = block.text, notesStyle = notesStyle),
@@ -653,11 +654,10 @@ private fun CouiUpdateAvailableDialog(
                             // 视口只负责在视口里滚动；折叠行贴在视口下缘，展开再多说明也不用滑到底才点得到。
                             notesFold?.let { fold ->
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(0.5.dp)
-                                            .background(colors.outlineVariant.copy(alpha = 0.55f)),
+                                    Divider(
+                                        startIndent = 0.dp,
+                                        endIndent = 0.dp,
+                                        color = colors.outlineVariant.copy(alpha = 0.55f),
                                     )
                                     Row(
                                         modifier = Modifier

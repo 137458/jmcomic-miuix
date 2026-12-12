@@ -1,7 +1,5 @@
 package com.jm3.app.miuix.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +59,8 @@ import com.jm3.core.model.TaskType
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -295,7 +294,7 @@ private fun TaskCell(
             )
             // 只留最小高度：大字号下由内容自己撑开，同排高度取该排最高格，不会被截断
             .heightIn(min = TaskCellMinHeight)
-            .border(1.dp, MiuixTheme.colorScheme.dividerLine, RoundedCornerShape(skin.shapes.controlCorner))
+            .squircleBorder(1.dp, MiuixTheme.colorScheme.dividerLine, skin.shapes.controlCorner)
             .semantics { stateDescription = if (item.done) TASK_STATE_DONE else TASK_STATE_UNDONE }
             .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -343,7 +342,7 @@ private fun TaskCell(
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier
-                    .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(HERO_BADGE_CORNER_DP.dp))
+                    .squircleBackground(MiuixTheme.colorScheme.surfaceContainer, HERO_BADGE_CORNER_DP.dp)
                     .padding(horizontal = 4.dp, vertical = 1.dp),
             )
         }

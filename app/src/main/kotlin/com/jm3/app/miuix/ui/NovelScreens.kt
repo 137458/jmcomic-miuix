@@ -112,7 +112,7 @@ import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.FolderFill
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 动作类调用（点赞/收藏/发评）的结局提示：会话失效要给登录引导，其余沿用各动作原有文案。 */
@@ -1526,8 +1526,7 @@ private fun NovelCover(url: String?, width: Dp, height: Dp) {
     Box(
         modifier = Modifier
             .size(width = width, height = height)
-            .squircleClip(8.dp)
-            .background(MiuixTheme.colorScheme.surfaceContainer),
+            .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (url != null) {
