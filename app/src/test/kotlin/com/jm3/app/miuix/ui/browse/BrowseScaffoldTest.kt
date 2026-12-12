@@ -176,7 +176,7 @@ class BrowseScaffoldTest {
         assertEquals(
             BrowseFilter(
                 category = BrowseCategory.ALL,
-                order = BrowseOrder.MOST_LIKED,
+                order = BrowseOrder.MOST_VIEWED,
                 time = BrowseTime.TODAY,
             ),
             rankSide.filters.filter(BrowseMode.RANK),
@@ -233,6 +233,44 @@ class BrowseScaffoldTest {
         assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
         assertEquals(BrowseTime.WEEK, harness.state.time)
         assertEquals("doujin", harness.fields.categoryValue.value)
+        scope.cancel()
+    }
+
+    @Test
+    fun 榜单默认口径为本周最多观看且非全部时间锁定排序() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val rankDefaults = defaultBrowseFilters(BrowseMode.RANK)
+        assertEquals(BrowseOrder.MOST_VIEWED.apiValue, rankDefaults.orderValue)
+        assertEquals(BrowseTime.WEEK.apiValue, rankDefaults.timeValue)
+
+        val harness = Harness(scope, mode = BrowseMode.RANK, initial = rankDefaults)
+        assertEquals(BrowseTime.WEEK, harness.state.time)
+        assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
+        assertFalse(harness.state.canSelectAllOrders)
+
+        // 本周下切到其他排序应被拦截，避免向服务端发送无效组合
+        harness.state.selectOrder(BrowseOrder.MOST_LIKED.apiValue)
+        assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
+
+        // 切到「全部」后开放四项排序
+        harness.state.selectTime(BrowseTime.ALL.apiValue)
+        assertTrue(harness.state.canSelectAllOrders)
+        harness.state.selectOrder(BrowseOrder.MOST_LIKED.apiValue)
+        assertEquals(BrowseOrder.MOST_LIKED, harness.state.order)
+        assertEquals(
+            BrowseFilter(BrowseCategory.ALL, BrowseOrder.MOST_LIKED, BrowseTime.ALL),
+            harness.state.filters.filter(BrowseMode.RANK),
+        )
+
+        // 从「全部 · 最多喜欢」切回「今日」时自动锁回「最多观看」
+        harness.state.selectTime(BrowseTime.TODAY.apiValue)
+        assertFalse(harness.state.canSelectAllOrders)
+        assertEquals(BrowseOrder.MOST_VIEWED, harness.state.order)
+        assertEquals(BrowseOrder.MOST_VIEWED.apiValue, harness.state.pageKey.order)
+        assertEquals(
+            BrowseFilter(BrowseCategory.ALL, BrowseOrder.MOST_VIEWED, BrowseTime.TODAY),
+            harness.state.filters.filter(BrowseMode.RANK),
+        )
         scope.cancel()
     }
 

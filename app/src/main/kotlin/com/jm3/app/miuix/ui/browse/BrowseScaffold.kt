@@ -30,6 +30,7 @@ import com.jm3.core.model.BrowseOrder
 import com.jm3.core.model.BrowseTime
 import com.jm3.core.model.CategoryTree
 import com.jm3.core.model.SearchResult
+import com.jm3.core.model.resolveRankOrder
 import com.jm3.core.paging.pagerTargetPage
 import com.jm3.core.session.SessionOutcome
 import com.jm3.core.settings.PaginationMode
@@ -66,14 +67,41 @@ internal data class BrowseFilters(
     val time: BrowseTime
         get() = BrowseTime.entries.firstOrNull { it.apiValue == timeValue } ?: BrowseTime.ALL
 
-    /** 缓存键带上筛选口径：不同口径各存一份，切回页签才不会先闪一份别人的列表。 */
-    fun pageKey(mode: BrowseMode): BrowsePageKey = BrowsePageKey(mode, categoryValue, orderValue, timeValue)
+    /** 还原与模式联合后的有效排序：榜单仅「全部」时间支持 4 种排序，其余时间段锁定「最多观看」。 */
+    fun effectiveOrder(mode: BrowseMode): BrowseOrder = when (mode) {
+        BrowseMode.CATEGORY -> order
+        BrowseMode.RANK -> resolveRankOrder(order, time)
+    }
 
-    /** 请求口径：分类只认分类 + 排序，榜单只认时间 + 排序（与两皮肤原本的内联判据同义）。 */
+    /** 缓存键带上筛选口径：不同口径各存一份，切回页签才不会先闪一份别人的列表。 */
+    fun pageKey(mode: BrowseMode): BrowsePageKey {
+        val keyOrderValue = if (mode == BrowseMode.RANK && time != BrowseTime.ALL) {
+            BrowseOrder.MOST_VIEWED.apiValue
+        } else {
+            orderValue
+        }
+        return BrowsePageKey(mode, categoryValue, keyOrderValue, timeValue)
+    }
+
+    /** 请求口径：分类只认分类 + 排序，榜单只认时间 + 服务端有效的排序。 */
     fun filter(mode: BrowseMode): BrowseFilter = when (mode) {
         BrowseMode.CATEGORY -> BrowseFilter(category = category, order = order, time = BrowseTime.ALL)
-        BrowseMode.RANK -> BrowseFilter(category = BrowseCategory.ALL, order = order, time = time)
+        BrowseMode.RANK -> BrowseFilter(
+            category = BrowseCategory.ALL,
+            order = resolveRankOrder(order, time),
+            time = time,
+        )
     }
+}
+
+/** 按浏览模式给出默认筛选口径：分类默认「全部 · 最新」，榜单默认「本周 · 最多观看」。 */
+internal fun defaultBrowseFilters(mode: BrowseMode): BrowseFilters = when (mode) {
+    BrowseMode.CATEGORY -> BrowseFilters()
+    BrowseMode.RANK -> BrowseFilters(
+        categoryValue = BrowseCategory.ALL.apiValue,
+        orderValue = BrowseOrder.MOST_VIEWED.apiValue,
+        timeValue = BrowseTime.WEEK.apiValue,
+    )
 }
 
 /** 需要跨重建保留的页面状态：三个筛选值与标签检索词。 */
@@ -89,11 +117,12 @@ internal class BrowseScaffoldFields internal constructor(
 
 /** 三个筛选值与标签检索词统一走 rememberSaveable：进程重建后仍停在原口径与标签视图。 */
 @Composable
-internal fun rememberBrowseScaffoldFields(): BrowseScaffoldFields {
-    val categoryValue = rememberSaveable { mutableStateOf(BrowseCategory.ALL.apiValue) }
-    val orderValue = rememberSaveable { mutableStateOf(BrowseOrder.LATEST.apiValue) }
-    val timeValue = rememberSaveable { mutableStateOf(BrowseTime.ALL.apiValue) }
-    val tagKeyword = rememberSaveable { mutableStateOf<String?>(null) }
+internal fun rememberBrowseScaffoldFields(mode: BrowseMode): BrowseScaffoldFields {
+    val defaults = remember(mode) { defaultBrowseFilters(mode) }
+    val categoryValue = rememberSaveable(mode) { mutableStateOf(defaults.categoryValue) }
+    val orderValue = rememberSaveable(mode) { mutableStateOf(defaults.orderValue) }
+    val timeValue = rememberSaveable(mode) { mutableStateOf(defaults.timeValue) }
+    val tagKeyword = rememberSaveable(mode) { mutableStateOf<String?>(null) }
     return remember(categoryValue, orderValue, timeValue, tagKeyword) {
         BrowseScaffoldFields(categoryValue, orderValue, timeValue, tagKeyword)
     }
@@ -133,9 +162,12 @@ internal class BrowseScaffoldState internal constructor(
 
     val category: BrowseCategory get() = fields.filters.category
 
-    val order: BrowseOrder get() = fields.filters.order
+    val order: BrowseOrder get() = fields.filters.effectiveOrder(mode)
 
     val time: BrowseTime get() = fields.filters.time
+
+    /** 榜单在「全部」时间之外只允许按「最多观看」排序，避免服务端退回最新列表。 */
+    val canSelectAllOrders: Boolean get() = mode != BrowseMode.RANK || time == BrowseTime.ALL
 
     val clickPaging: Boolean get() = readPaginationMode() == PaginationMode.CLICK
 
@@ -158,11 +190,15 @@ internal class BrowseScaffoldState internal constructor(
     }
 
     fun selectOrder(apiValue: String) {
+        if (!canSelectAllOrders && apiValue != BrowseOrder.MOST_VIEWED.apiValue) return
         fields.orderValue.value = apiValue
     }
 
     fun selectTime(apiValue: String) {
         fields.timeValue.value = apiValue
+        if (mode == BrowseMode.RANK && fields.filters.time != BrowseTime.ALL) {
+            fields.orderValue.value = BrowseOrder.MOST_VIEWED.apiValue
+        }
     }
 
     /** 进入标签视图：空白检索词直接忽略，不留一个空标签页。 */
@@ -239,7 +275,7 @@ internal fun rememberBrowseScaffoldState(
     onScrollToTop: suspend () -> Unit,
 ): BrowseScaffoldState {
     val scope = rememberCoroutineScope()
-    val fields = rememberBrowseScaffoldFields()
+    val fields = rememberBrowseScaffoldFields(mode)
     val filters = fields.filters
     val pageKey = filters.pageKey(mode)
     // 列表加载编排（请求代次/在途标记/翻页游标/失败落点）收在 loader 内；本页只提供取哪一页与缓存键

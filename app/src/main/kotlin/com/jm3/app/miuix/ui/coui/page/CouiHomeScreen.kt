@@ -109,8 +109,8 @@ private const val HOME_LOAD_MORE_FAILED = "更多内容没有加载成功"
 
 private const val SEARCH_LOAD_MORE_FAILED = "更多结果没有加载成功"
 
-/** 排行榜入口轨道的标题：口径与榜单页默认筛选一致（全部书籍、本周、最多喜欢）。 */
-private const val RANK_TRACK_TITLE = "排行榜 · 本周最多喜欢"
+/** 排行榜入口轨道的标题：口径与榜单页默认筛选一致（全部书籍、本周、最多观看）。 */
+private const val RANK_TRACK_TITLE = "排行榜 · 本周最多观看"
 
 private val SortLabels: List<String> = BrowseOrder.entries.map { it.label }
 

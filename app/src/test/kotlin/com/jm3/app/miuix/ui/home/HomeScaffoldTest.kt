@@ -1,5 +1,9 @@
 package com.jm3.app.miuix.ui.home
 
+import com.jm3.core.model.BrowseCategory
+import com.jm3.core.model.BrowseFilter
+import com.jm3.core.model.BrowseOrder
+import com.jm3.core.model.BrowseTime
 import com.jm3.core.model.SearchResult
 import com.jm3.core.paging.PagedFeed
 import kotlin.test.Test
@@ -155,5 +159,13 @@ class HomeScaffoldTest {
     fun 首页共享常量保持原值() {
         assertEquals(8, HOT_TAG_COLLAPSED)
         assertEquals(12, SERIAL_CAROUSEL_LIMIT)
+        assertEquals(
+            BrowseFilter(
+                category = BrowseCategory.ALL,
+                order = BrowseOrder.MOST_VIEWED,
+                time = BrowseTime.WEEK,
+            ),
+            HOME_RANK_TRACK_FILTER,
+        )
     }
 }

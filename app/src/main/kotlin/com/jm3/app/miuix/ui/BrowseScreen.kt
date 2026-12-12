@@ -253,6 +253,9 @@ internal fun BrowseScreen(
                                         browse.selectOrder(picked.apiValue)
                                     },
                                     contentPadding = FilterChipsPadding,
+                                    isTabEnabled = { index ->
+                                        browse.canSelectAllOrders || BrowseOrder.entries.getOrNull(index) == BrowseOrder.MOST_VIEWED
+                                    },
                                 )
                             } else {
                                 Row(
@@ -288,6 +291,9 @@ internal fun BrowseScreen(
                                         browse.selectOrder(picked.apiValue)
                                     },
                                     contentPadding = FilterChipsPadding,
+                                    isTabEnabled = { index ->
+                                        browse.canSelectAllOrders || BrowseOrder.entries.getOrNull(index) == BrowseOrder.MOST_VIEWED
+                                    },
                                 )
                             }
                         }

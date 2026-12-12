@@ -58,6 +58,13 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
  * 搜索 loader 是否常驻并接缓存、跳页校验口径、分页模式切换时重载谁、侧栏并发与榜单轨。
  */
 
+/** 首页榜单横滑轨道的筛选口径：与榜单页默认一致（全部作品、本周、最多观看）。 */
+internal val HOME_RANK_TRACK_FILTER = BrowseFilter(
+    category = BrowseCategory.ALL,
+    order = BrowseOrder.MOST_VIEWED,
+    time = BrowseTime.WEEK,
+)
+
 /** 连载更新横滑区最多展示的条目数，避免首屏请求体过大。 */
 internal const val SERIAL_CAROUSEL_LIMIT = 12
 
@@ -481,14 +488,7 @@ internal class HomeScaffoldState internal constructor(
     suspend fun loadRankTrack() {
         if (deps.sessionCache.homeSide.rankPicks.isNotEmpty()) return
         val rank = deps.authCall.call {
-            deps.gateway.browse(
-                BrowseFilter(
-                    category = BrowseCategory.ALL,
-                    order = BrowseOrder.MOST_LIKED,
-                    time = BrowseTime.WEEK,
-                ),
-                1,
-            )
+            deps.gateway.browse(HOME_RANK_TRACK_FILTER, 1)
         }.orDegrade<SearchPage?>(null)
         val picks = rank?.items?.take(TRACK_CARD_LIMIT).orEmpty()
         fields.rankPicks.value = picks

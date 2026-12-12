@@ -538,6 +538,7 @@ internal fun CouiBrowseScreen(
                                     selectedIndex = BrowseOrder.entries.indexOf(order),
                                     onSelect = { browse.selectOrder(BrowseOrder.entries[it].apiValue) },
                                     small = true,
+                                    enabled = browse.canSelectAllOrders,
                                     modifier = Modifier.padding(
                                         horizontal = CouiPageDefaults.horizontalMargin,
                                         vertical = 4.dp,
