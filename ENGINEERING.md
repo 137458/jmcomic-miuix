@@ -12,7 +12,7 @@
 ## 决策三问
 
 1. **分层归属**：能进 `:core` 的逻辑禁止写进 `:app`；能写成纯函数的判定禁止留在 Composable 内。`:core` 是纯 JVM 模块（`core/build.gradle.kts`），禁止引入 Android 类型。
-2. **可测路径**：判定、换算、状态机与编解码必须可测。现有 223 个测试类，其中 `:core` 81 个、`:app` 142 个。测不了说明分层有误，先拆层。
+2. **可测路径**：判定、换算、状态机与编解码必须可测。现有 224 个测试类，其中 `:core` 82 个、`:app` 142 个。测不了说明分层有误，先拆层。
 3. **红线冲击**：核对单一网关、单一状态真源、双皮肤组件隔离、阅读器手势优先级、Release 混淆与签名规则。
 
 ---
@@ -296,20 +296,20 @@
 
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
-- **`:core`**：81 个测试类、778 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：142 个测试类、1,274 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：223 个测试类、2,052 个用例，0 失败、0 跳过。223 个 `TEST-*.xml` 与实测用例总数逐一对齐。
+- **`:core`**：82 个测试类、791 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
+- **`:app`**：142 个测试类、1,275 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：224 个测试类、2,066 个用例，0 失败、0 跳过。224 个 `TEST-*.xml` 与实测用例总数逐一对齐。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest` 与 `WeekScaffoldTest`。
 
 规模靠前的用例数（实测）：
 
 - `FavoriteScaffoldTest` 47、`AccountManagerTest` 39、`AlbumHeroHostTest` 37。
-- `AlbumHeroLogicTest` 31、`ReaderPageLogicTest` 31、`MappersTest` 30、`CheckInLoadPolicyTest` 30。
+- `MappersTest` 33、`AlbumHeroLogicTest` 31、`ReaderPageLogicTest` 31、`CheckInLoadPolicyTest` 30。
 - `SettingsScaffoldTest` 28、`ReaderProgressCodecTest` 27、`TasksScaffoldTest` 26、`CouiWorkCardLayoutTest` 26。
-- `ReaderEntryScaffoldTest` 25、`SearchScaffoldTest` 24、`ForumScaffoldTest` 23、`DownloadQueueTest` 23。
-- `ReaderZoomLogicTest` 22、`MainScaffoldTest` 22、`SessionListLoaderTest` 22、`PagedFeedTest` 22、`BrowseScaffoldTest` 22。
-- `NotificationsScaffoldTest` 21、`CouiFeedPolicyTest` 21、`PagingBehaviorTest` 21、`GatewayExtrasTest` 21。
+- `ReaderEntryScaffoldTest` 25、`SearchScaffoldTest` 24、`BrowseScaffoldTest` 23、`ForumScaffoldTest` 23、`DownloadQueueTest` 23。
+- `ReaderZoomLogicTest` 22、`GatewayExtrasTest` 22、`MainScaffoldTest` 22、`SessionListLoaderTest` 22、`PagedFeedTest` 22。
+- `NotificationsScaffoldTest` 21、`CouiFeedPolicyTest` 21、`PagingBehaviorTest` 21。
 
 ### 6.4 核心边界测试清单
 
@@ -326,7 +326,7 @@
     - 前台策略与退避：`ForegroundPolicyTest`、`ForegroundRunnerTest`。
 - **分页、封面与协议映射**
     - 1 基页码换算：`PageNumbersTest`；翻页计算：`PagingBehaviorTest`。
-    - 去重与触底距离：`PagedFeedTest`、`SearchPagesTest`、`CommentPagesTest`、`SerializationPageTest`。
+    - 去重与触底距离：`PagedFeedTest`、`SearchPagesTest`、`CommentPagesTest`、`SerializationPageTest`、`SearchListParserTest`。
     - 分割还原：`ScrambleTest`。
     - 封面三态与缓存键互逆：`CoverResolverTest`、`CoverLocatorTest`。
     - 域名清洗与线路切换缓存：`DomainsTest`、`CustomDomainPoolTest`、`DomainPoolCacheTest`、`ApiDomainTest`、`GatewayFactoryTest`。
