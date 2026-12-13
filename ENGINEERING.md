@@ -187,7 +187,7 @@
 
 1. **依赖版本单一真源**：版本号集中定义于 `gradle/libs.versions.toml`，模块 `build.gradle.kts` 内禁止出现依赖字面版本号。`versionCode = 20000` 与 `versionName = "2.0.0"`（`app/build.gradle.kts`）仍为模块内字面量，改动须同步 CHANGELOG 与 Git tag。新增依赖须同步核对许可证与 R8 规则。
 2. **单向模块依赖**：只允许 `:app` 依赖 `:core`（`app/build.gradle.kts`），禁止反向依赖。`:core` 保持 Java 17（`core/build.gradle.kts`），`:app` 用 Java 21（`app/build.gradle.kts`）。
-3. **SDK 坐标与传输安全矩阵**：固定 `compileSdkVersion("android-37.2")`、`minSdk = 31` 与 `targetSdk = 36`（`app/build.gradle.kts`）。下限受 `COUI-Kit 0.0.1-alpha20`（要求 37.1 及以上）与 `Miuix 0.9.5-rc02`（要求 37.2 及以上）元数据强制约束，调整前先核对依赖矩阵。
+3. **SDK 坐标与传输安全矩阵**：固定 `compileSdkVersion("android-37.2")`、`minSdk = 31` 与 `targetSdk = 36`（`app/build.gradle.kts`）。下限受 `COUI-Kit 17.0.1-alpha1`（要求 37.1 及以上）与 `Miuix 0.9.5-rc02`（要求 37.2 及以上）元数据强制约束，调整前先核对依赖矩阵。
 4. **明文流量禁用**：`AndroidManifest.xml` 声明 `android:usesCleartextTraffic="false"`。应用内更新下载拒绝非 HTTPS 与 3xx 降级重定向（`UpdateDownloader.kt`）。`data_extraction_rules.xml` 经清单排除敏感 DataStore 备份迁移。
 5. **Release 混淆与压缩**：`release` 强制开启 `isMinifyEnabled` 与 `isShrinkResources`（`app/build.gradle.kts`），规则维护于 `app/proguard-rules.pro`。新增反射式依赖必须实测 Release 包。
 6. **签名安全边界**：Release 签名从 `local.properties` 读取四键（`app/build.gradle.kts`）。四键缺失时回退调试签名；四键齐全但 keystore 文件不存在时配置期直接抛 `GradleException`。密钥、口令与 Cookie 严禁入库。
@@ -214,7 +214,7 @@
 - 长列表一律用 `TrackedLazyColumn`，由它内部承载 `ListScrollBar` 并共享 `contentPadding`。禁止在页面层自拼滚动条。
 - COUI 侧复用 `CouiAppComponents.kt` 的 `CouiAppScaffold` 与 `Modifier.couiPressable`，以及 `CouiLoadingStates.kt` 的 `CouiLoadingGroup`、`CouiEmptyGroup`、`CouiErrorGroup` 与 `CouiLoadMoreFooter`。
 - COUI 页面由 `CouiAppScaffold` 统一留出底栏净空，默认值取自 `couiPageExtraBottomDp`（`ui/coui/component/CouiScreenScaffold.kt`）。禁止页面硬编码底部占位高度。
-- COUI 输入不再手拼 `BasicTextField` + `Dialog`：单行输入弹窗用 `com.itos.coui.dialog.InputDialog`（`state` 走 `rememberTextFieldState`），弹窗内与页内多行输入用 `com.itos.coui.textfield.UnderlinedTextField`；新接入处把长度上限与输入过滤放进 `inputTransformation`，不再在 `onValueChange` 里裁剪。
+- COUI 输入不再手拼 `BasicTextField`：单行输入弹窗用 `com.itos.coui.dialog.InputDialog`（`state` 走 `rememberTextFieldState`），页内胶囊/搜索与分组输入行用 `com.itos.coui.textfield.TextField`，弹窗内与页内多行输入用 `com.itos.coui.textfield.UnderlinedTextField`；新接入处把长度上限与输入过滤放进 `inputTransformation`，不再在 `onValueChange` 里裁剪。
 - 底部净空只有一处推导 `ui/BottomSpacing.kt`：`bottomBarContentPaddingDp` 按条高与形态算出（`DOCKED` 退回条高，`FLOATING` 另加底距与呼吸）。`ui/glass/BottomBarTokens.kt` 直接调用，不写字面量。
 - 其余净空函数同处定义：`couiPageExtraBottomDp`（只认 `hasFab` 与 `imeOccupiesPage` 两个开关）、`couiHomeExtraBottomDp`、`glassHomeExtraBottomDp` 与 `creatorWorkExtraBottomDp`。旧的 `ui/BottomClearance.kt` 与其测试已整体删除，禁止再引入第二套净空公式。
 - 跨屏交互件同类收口：复制文本统一走 `copyTextToClipboard`（`ui/ClipboardActions.kt`，调用点 `ui/album/AlbumDetailScaffold.kt`、`ui/coui/page/CouiUpdateScreen.kt`），成败文案由 `clipboardCopyMessage` 按 `writeClipboardText` 的真实结果给出。禁止各屏先弹成功再写。
@@ -421,14 +421,14 @@
 3. **放大边缘翻页暂不做跟手拖拽**：跟手拖拽需重构 `HorizontalPager` 滚动源，改动面大于收益，维持松手判定后弹性翻页（`reader/ReaderEdgeDrag.kt`）。
 4. **运行验证缺口**：
     - 已真机验证：小米 15（`targetSdk 36`）上的阅读器缩放与边缘翻页、双击整屏缩放覆盖层、`dataSync` 前台服务与进度通知（含提升型分支）。
-    - 未真机验证：全仓主要靠编译、223 个测试类（2,052 个用例）的 JVM 单测与 Release 打包（R8 + `lintVital`）把关。待补测项：
+    - 未真机验证：全仓主要靠编译、223 个测试类（2,062 个用例）的 JVM 单测与 Release 打包（R8 + `lintVital`）把关。待补测项：
         - 共享元素飞行轨迹与返回落点、封面骨架下沉后的转场观感。
         - 切换标签后的滚动状态保存、`onTimeout` 6 小时超时回调（`DownloadService.kt`）。
         - 窄屏与多折叠窗口下的双栏与列表边界。
         - Android 13 及以上通知拒权回退。
         - 超长条漫的真机内存与清晰度。
         - Keystore 密钥损毁后的重建日志、真实会话过期后的自动重登链路。
-5. **COUI 皮肤暂不实现下拉刷新**：`COUI-Kit 0.0.1-alpha20` 的 `coui/scroll/` 只有 overscroll、fling 与 physics，无下拉刷新容器。COUI 页面的刷新入口统一由错误态重试与页面操作按钮承担，禁止在页面层手拼手势容器。
+5. **COUI 皮肤暂不实现下拉刷新**：`COUI-Kit 17.0.1-alpha1` 的 `coui/scroll/` 只有 overscroll、fling 与 physics，无下拉刷新容器。COUI 页面的刷新入口统一由错误态重试与页面操作按钮承担，禁止在页面层手拼手势容器。
 6. **小说列表只取第 1 页**：网关 `novelList(order, page = 1)`（`core/src/main/kotlin/com/jm3/core/Jm3Gateway.kt`）按页返回，两个小说列表屏都只请求第 1 页（`ui/coui/page/CouiNovelListScreen.kt`、`ui/novel/NovelScreens.kt`），故不强套 `PagedFeed`。需要翻页时必须先补屏幕编排与页码真源。
 7. **阅读器共性件只测得到纯函数部分**：`reader/ReaderActions.kt`、`reader/ReaderSpreadPage.kt` 与 `reader/ReaderEdgeDrag.kt` 依赖 Compose 运行时（`PagerState`、`LazyListState` 与指针事件），编排本身没有测试类。可判定部分已抽纯函数并覆盖：
     - `planReaderTurnEntry`：`ReaderTurnEntryTest`，8 例。

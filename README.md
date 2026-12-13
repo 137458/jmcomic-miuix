@@ -98,17 +98,17 @@ keyPassword=your_key_password
 
 | 模块 | 职责 | 测试规模 |
 | :--- | :--- | :--- |
-| `:core` | 纯 Kotlin JVM，协议与领域逻辑，无 Android 依赖 | 81 个测试类、778 个用例 |
-| `:app` | Jetpack Compose 界面，HyperOS 与 ColorOS 双界面风格 | 142 个测试类、1,274 个用例 |
+| `:core` | 纯 Kotlin JVM，协议与领域逻辑，无 Android 依赖 | 82 个测试类、791 个用例 |
+| `:app` | Jetpack Compose 界面，HyperOS 与 ColorOS 双界面风格 | 141 个测试类、1,271 个用例 |
 
-全仓合计 223 个测试类与 2,052 个用例，当前全部通过。`:core` 测试运行于 JVM，无需设备。
+全仓合计 223 个测试类与 2,062 个用例，当前全部通过。`:core` 测试运行于 JVM，无需设备。
 
 ### 技术栈
 
 | 类别 | 组件 |
 | :--- | :--- |
 | 语言与构建 | Kotlin 2.4.21、AGP 9.4.1、Gradle 9.8.2、JDK 21 |
-| 界面 | Jetpack Compose（BOM 2026.09.00）、Miuix 0.9.5-rc02、COUI-Kit 0.0.1-alpha20 |
+| 界面 | Jetpack Compose（BOM 2026.09.00）、Miuix 0.9.5-rc02、COUI-Kit 17.0.1-alpha1 |
 | AndroidX | core-ktx 1.19.1、lifecycle 2.11.0、activity-compose 1.13.0 |
 | 协议 | jmcomic-api v1.1.12 |
 | 图片 | Coil 3.6.3、telephoto 0.19.0 |
