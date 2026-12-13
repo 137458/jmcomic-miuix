@@ -734,6 +734,7 @@ private fun <T> CouiChoiceItem(
         Menu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            showSelectionCheckmark = true,
             anchor = anchor,
             headerText = title,
             items = options.items.map { option ->

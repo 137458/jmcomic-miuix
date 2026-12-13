@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +66,7 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
+import com.itos.coui.textfield.TextField
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
@@ -113,7 +112,6 @@ import com.jm3.app.miuix.ui.feedRowItems
 import com.jm3.app.miuix.ui.coui.component.couiPressable
 import com.jm3.app.miuix.ui.coui.component.couiScreenContentPadding
 import com.jm3.app.miuix.ui.coui.component.couiTopAppBarColors
-import com.jm3.app.miuix.ui.coui.component.rememberCouiBodyTextStyle
 import com.jm3.app.miuix.ui.coui.icon.CouiIcons
 import com.jm3.app.miuix.ui.coui.theme.CouiStrings
 import com.jm3.app.miuix.ui.readableWidth
@@ -801,66 +799,52 @@ private fun CouiMoreCategoriesDialog(
     ) {
         // 直接承接 Dialog 玻璃材质，不再嵌套实底 Group 与实底输入栏割裂质感
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
+            TextField(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                placeholder = "筛选分类或标签",
+                maxLines = 1,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                leading = {
+                    Icon(
+                        imageVector = CouiIcons.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = colors.onSurfaceVariant,
+                    )
+                },
+                trailing = if (filterQuery.isNotEmpty()) {
+                    {
+                        Box(
+                            modifier = Modifier
+                                .couiPressable(
+                                    shape = CouiCapsuleShape,
+                                    backgroundColor = elevatedSurfaceColor,
+                                    spotlight = SpotlightPreset.ChipTab,
+                                    minTouchTarget = CouiMinTouchTarget,
+                                    onClick = { filterQuery = "" },
+                                )
+                                .padding(4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = CouiIcons.Close,
+                                contentDescription = "清除筛选",
+                                modifier = Modifier.size(14.dp),
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = CouiPageDefaults.horizontalMargin)
-                    .heightIn(min = 42.dp)
                     .clip(CouiCommentFieldShape)
                     .background(surfaceColor)
-                    .border(surfaceBorder, CouiCommentFieldShape)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = CouiIcons.Search,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = colors.onSurfaceVariant,
-                )
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (filterQuery.isEmpty()) {
-                        CouiBodyText(
-                            text = "筛选分类或标签",
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Start,
-                        )
-                    }
-                    BasicTextField(
-                        value = filterQuery,
-                        onValueChange = { filterQuery = it },
-                        singleLine = true,
-                        textStyle = rememberCouiBodyTextStyle().copy(color = colors.onSurface),
-                        cursorBrush = SolidColor(colors.accent),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (filterQuery.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .couiPressable(
-                                shape = CouiCapsuleShape,
-                                backgroundColor = elevatedSurfaceColor,
-                                spotlight = SpotlightPreset.ChipTab,
-                                minTouchTarget = CouiMinTouchTarget,
-                                onClick = { filterQuery = "" },
-                            )
-                            .padding(4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = CouiIcons.Close,
-                            contentDescription = "清除筛选",
-                            modifier = Modifier.size(14.dp),
-                            tint = colors.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+                    .border(surfaceBorder, CouiCommentFieldShape),
+            )
             Spacer(modifier = Modifier.height(8.dp))
             if (filteredBlocks.isEmpty()) {
                 CouiBodyText(

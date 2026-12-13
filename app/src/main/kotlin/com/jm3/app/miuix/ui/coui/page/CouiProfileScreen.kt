@@ -400,6 +400,7 @@ private fun ProfileChoiceRow(fields: MutableMap<String, String>, selector: Profi
         Menu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            showSelectionCheckmark = true,
             anchor = anchor,
             headerText = selector.title,
             items = options.map { (value, text) ->
