@@ -83,10 +83,11 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TooltipBox
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.MoveFile
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.MoveFile
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
@@ -192,7 +193,7 @@ internal fun FavoritesScreen(
                                 },
                             ) {
                                 Icon(
-                                    MiuixIcons.Add,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                                     contentDescription = addDesc,
                                 )
                             }
@@ -277,12 +278,12 @@ internal fun FavoritesScreen(
                                     ) {
                                         TooltipBox(text = "重命名收藏夹") {
                                             IconButton(onClick = { state.openFolderRename() }) {
-                                                Icon(MiuixIcons.Edit, contentDescription = "重命名收藏夹")
+                                                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit), contentDescription = "重命名收藏夹")
                                             }
                                         }
                                         TooltipBox(text = "删除收藏夹") {
                                             IconButton(onClick = { state.openFolderDelete() }) {
-                                                Icon(MiuixIcons.Delete, contentDescription = "删除收藏夹")
+                                                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除收藏夹")
                                             }
                                         }
                                     }
@@ -315,7 +316,7 @@ internal fun FavoritesScreen(
                                     IconButton(
                                         onClick = { state.openMove(result) },
                                     ) {
-                                        Icon(MiuixIcons.MoveFile, contentDescription = "移动到收藏夹")
+                                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.MoveFile), contentDescription = "移动到收藏夹")
                                     }
                                 },
                             ) {
@@ -399,7 +400,7 @@ internal fun FavoritesScreen(
                                     IconButton(
                                         onClick = { state.openTagDelete(item.tag) },
                                     ) {
-                                        Icon(MiuixIcons.Delete, contentDescription = "删除标签")
+                                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除标签")
                                     }
                                 },
                             )

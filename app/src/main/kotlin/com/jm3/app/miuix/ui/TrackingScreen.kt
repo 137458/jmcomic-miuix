@@ -45,7 +45,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import java.time.format.DateTimeFormatter
 
 /**
@@ -161,7 +162,7 @@ internal fun TrackingScreen(
                                         onClick = { state.unfollow(item) },
                                         enabled = state.removingId != item.id,
                                     ) {
-                                        Icon(MiuixIcons.Delete, contentDescription = "取消追踪")
+                                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "取消追踪")
                                     }
                                 },
                             ) {

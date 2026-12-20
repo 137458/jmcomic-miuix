@@ -21,10 +21,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -33,13 +34,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param rotationDegrees 图标顺时针旋转角度；用于把库里已有的方向图标（如 Back）转到需要的朝向。
  */
 data class GlassFabItem(
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val contentDescription: String,
     val onClick: () -> Unit,
     val rotationDegrees: Float = 0f,
 )
 
-/** 胶囊高度：比底栏的 64dp 矮一档，右下角不抢底栏的视觉重心。 */
+/** 胶囊高度：比贴底栏的 56dp 矮一档，右下角不抢底栏的视觉重心。 */
 private val GlassFabCapsuleHeight = 52.dp
 
 /** 上下内边距：52dp 高度减去它是 44dp 点击区。 */
@@ -135,7 +136,7 @@ fun GlassFloatingActionBar(
                 modifier = Modifier.size(itemSize),
             ) {
                 Icon(
-                    imageVector = item.icon,
+                    painter = rememberSymbolPainter(item.icon),
                     contentDescription = item.contentDescription,
                     modifier = Modifier.size(GlassFabIconSize).rotate(item.rotationDegrees),
                     tint = colorScheme.onSurfaceVariantSummary,

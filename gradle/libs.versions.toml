@@ -7,7 +7,7 @@ activityCompose = "1.13.0"
 composeBom = "2026.09.00"
 coil = "3.6.3"
 serializationJson = "1.12.0"
-miuix = "0.9.5-rc02"
+miuix = "0.9.5-rc06"
 jmcomic = "v1.1.12"
 # 与 jmcomic 解析出的 okhttp 版本保持一致；:core 直接使用 Cookie/HttpUrl 类型，故显式声明。
 okhttp = "4.12.0"
@@ -17,7 +17,7 @@ ksp = "2.3.12"
 datastore = "1.3.0"
 coroutines = "1.11.0"
 telephoto = "0.19.0"
-coui = "17.0.1-alpha1"
+coui = "17.0.2-alpha2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -38,7 +38,7 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
-miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-android", version.ref = "miuix" }
+miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav-android", version.ref = "miuix" }
 miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
 miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuix" }

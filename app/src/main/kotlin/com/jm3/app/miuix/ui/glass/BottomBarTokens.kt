@@ -104,7 +104,7 @@ private val GenerousFloating = floatingTokens(
     shadowAlphaDark = 0.26f,
 )
 
-/** 贴底通栏：双端统一走 Miuix 官方 NavigationBar（ItemHeight = 64.dp），无悬浮间隙与投影。 */
+/** 贴底通栏：双端统一走 Miuix 官方 NavigationBar（ItemHeight = 56.dp），无悬浮间隙与投影。 */
 private fun docked(size: BottomBarSize): GlassBottomBarTokens {
     val base = when (size) {
         BottomBarSize.STANDARD -> StandardFloating
@@ -117,7 +117,7 @@ private fun docked(size: BottomBarSize): GlassBottomBarTokens {
         horizontalMargin = 0.dp,
         shadowAlphaLight = 0f,
         shadowAlphaDark = 0f,
-        // 贴底形态没有底距与呼吸，净空退回条高本身（64dp），推导仍在 BottomSpacing 一侧。
+        // 贴底形态没有底距与呼吸，净空退回条高本身（56dp），推导仍在 BottomSpacing 一侧。
         contentPadding = bottomBarContentPaddingDp(
             heightDp = height.value,
             size = size,

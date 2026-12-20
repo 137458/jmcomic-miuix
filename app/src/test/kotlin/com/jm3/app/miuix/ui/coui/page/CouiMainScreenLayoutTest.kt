@@ -42,12 +42,12 @@ class CouiMainScreenLayoutTest {
     @Test
     fun `底栏模式贴底档的净空等于 Miuix NavigationBar 条高`() {
         val standard = bottomBarTokens(BottomBarSize.STANDARD, BottomBarForm.DOCKED)
-        assertEquals(64.dp, standard.height)
-        assertEquals(64.dp, couiBottomBarClearance(useRail = false, tokens = standard))
+        assertEquals(56.dp, standard.height)
+        assertEquals(56.dp, couiBottomBarClearance(useRail = false, tokens = standard))
 
         val generous = bottomBarTokens(BottomBarSize.GENEROUS, BottomBarForm.DOCKED)
-        assertEquals(64.dp, generous.height)
-        assertEquals(64.dp, couiBottomBarClearance(useRail = false, tokens = generous))
+        assertEquals(56.dp, generous.height)
+        assertEquals(56.dp, couiBottomBarClearance(useRail = false, tokens = generous))
     }
 
     @Test

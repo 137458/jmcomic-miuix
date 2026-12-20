@@ -66,15 +66,15 @@ class BottomBarTokensTest {
         assertTrue(generousFloating.iconSize.value > standardFloating.iconSize.value)
         assertTrue(generousFloating.labelSize.value > standardFloating.labelSize.value)
 
-        // 贴底形态：双端统一走 Miuix NavigationBar，条高与净空固定为 64dp，去掉悬浮边距与投影
+        // 贴底形态：双端统一走 Miuix NavigationBar，条高与净空固定为 56dp，去掉悬浮边距与投影
         for (size in BottomBarSize.entries) {
             val floating = bottomBarTokens(size, BottomBarForm.FLOATING)
             val docked = bottomBarTokens(size, BottomBarForm.DOCKED)
             assertTrue(floating.horizontalMargin.value > docked.horizontalMargin.value)
             assertTrue(floating.shadowAlphaLight > docked.shadowAlphaLight)
             assertTrue(floating.shadowAlphaDark > docked.shadowAlphaDark)
-            assertEquals(64f, docked.height.value)
-            assertEquals(64f, docked.contentPadding.value)
+            assertEquals(56f, docked.height.value)
+            assertEquals(56f, docked.contentPadding.value)
             assertTrue(floating.contentPadding.value > docked.contentPadding.value)
         }
         assertEquals(4, combos.toSet().size)
@@ -117,15 +117,15 @@ class BottomBarTokensTest {
 
     @Test
     fun `形态档在手机上同样可选并按 Miuix NavigationBar 计算净空`() {
-        // 形态档没有设备限制：手机同样可选贴底，净空按 Miuix 64dp、无悬浮边距
+        // 形态档没有设备限制：手机同样可选贴底，净空按 Miuix 56dp、无悬浮边距
         val phoneDocked = resolveBottomBarTokens(
             explicitSize = null,
             explicitForm = BottomBarForm.DOCKED,
             widthDp = 400,
         )
         assertEquals(BottomBarForm.DOCKED, phoneDocked.form)
-        assertEquals(64f, phoneDocked.height.value)
-        assertEquals(64f, phoneDocked.contentPadding.value)
+        assertEquals(56f, phoneDocked.height.value)
+        assertEquals(56f, phoneDocked.contentPadding.value)
         assertEquals(0f, phoneDocked.horizontalMargin.value)
 
         // ColorOS 下即使显式偏好是偏大或窗口是大屏，仍收束到标准档位

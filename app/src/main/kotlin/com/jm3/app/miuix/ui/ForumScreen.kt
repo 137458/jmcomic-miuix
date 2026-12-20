@@ -76,7 +76,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -455,7 +456,7 @@ private fun ForumTopicCard(
                         )
                     }
                     Icon(
-                        imageVector = MiuixIcons.ChevronForward,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                         // 整行已是可点区域，箭头只作视觉暗示，不单独播报，避免读屏重复描述同一动作
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),

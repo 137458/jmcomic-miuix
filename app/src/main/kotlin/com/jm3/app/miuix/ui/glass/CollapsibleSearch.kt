@@ -55,7 +55,8 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 向下滚动累计超过该净位移才开始收起，避免轻触与抖动误收起。 */
@@ -312,7 +313,7 @@ fun CollapsibleSearchAction(
 ) {
     if (!state.isCollapsed) return
     IconButton(onClick = state::expand, modifier = modifier) {
-        Icon(imageVector = MiuixIcons.Search, contentDescription = "展开搜索栏")
+        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Search), contentDescription = "展开搜索栏")
     }
 }
 

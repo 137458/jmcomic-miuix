@@ -55,7 +55,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -328,7 +329,7 @@ internal fun SettingsScreen(
                         endActions = {
                             if (selectedLine == null) {
                                 Icon(
-                                    imageVector = MiuixIcons.Basic.Check,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                                     contentDescription = "已选中",
                                     tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp),
@@ -350,7 +351,7 @@ internal fun SettingsScreen(
                                 endActions = {
                                     if (selectedLine == node.domain) {
                                         Icon(
-                                            imageVector = MiuixIcons.Basic.Check,
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                                             contentDescription = "已选中",
                                             tint = MiuixTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp),

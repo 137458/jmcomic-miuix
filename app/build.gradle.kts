@@ -37,7 +37,7 @@ if (!hasReleaseSigning) {
 
 android {
     namespace = "com.jm3.app.miuix"
-    compileSdkVersion("android-37.2") // 依赖 AAR 元数据要求 >=37.2（Miuix 0.9.5-rc02）
+    compileSdkVersion("android-37.2") // Miuix AAR 元数据要求 >=37.2
 
     defaultConfig {
         applicationId = "com.jm3.app.miuix"

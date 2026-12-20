@@ -9,7 +9,7 @@ import com.jm3.core.settings.BottomBarSize
  * 底部净空的唯一推导处。
  *
  * 此前是两套互不知情的推导：ui/BottomClearance.kt 只算 FAB、创作者浮动工具条与 COUI 页面底部呼吸；
- * 玻璃底栏的 contentPadding（80dp / 108dp / 64dp）写在 glass/BottomBarTokens.kt 的注释里，公式没沉淀。
+ * 玻璃底栏的 contentPadding（80dp / 108dp / 56dp）写在 glass/BottomBarTokens.kt 的注释里，公式没沉淀。
  * 两者描述的是同一件事——「屏幕底到内容可停在的最低处」，改一侧推不出另一侧是否要跟。
  *
  * 现在底栏净空与 FAB 净空都从这里派生：底栏 = 条高 + 底距 + 呼吸，FAB = 边距 + 尺寸 + 间隙 + 呼吸。
@@ -34,7 +34,7 @@ internal const val BOTTOM_BAR_GENEROUS_BREATHING_DP = 12f
  * 底栏占用的底部净空：屏幕底到内容最低可停留处的距离，交给 `LocalFloatingBarContentPadding`。
  *
  * - 悬浮：条高 + 底距 + 呼吸。普通档 56 + 16 + 8 = 80；偏大档 72 + 24 + 12 = 108。
- * - 贴底通栏：底栏本身贴到屏幕底，没有底距与呼吸，净空就是条高（Miuix NavigationBar 64dp）。
+ * - 贴底通栏：底栏本身贴到屏幕底，没有底距与呼吸，净空就是条高（Miuix NavigationBar 56dp）。
  *
  * [heightDp] 由调用方传入实际绘制高度，净空与条高因此只有一处来源，不会各写一个数而漂移。
  */

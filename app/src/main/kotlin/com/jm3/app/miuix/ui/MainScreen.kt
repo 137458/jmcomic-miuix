@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -63,20 +62,22 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import kotlin.math.roundToInt
 
 /** 分页图标属于皮肤视觉，不进共享骨架。 */
-private fun tabIcon(tab: MainTab): ImageVector = when (tab) {
-    MainTab.HOME -> MiuixIcons.Home
-    MainTab.CATEGORY -> MiuixIcons.GridView
-    MainTab.RANK -> MiuixIcons.Playlist
-    MainTab.MINE -> MiuixIcons.Contacts
+private fun tabIcon(tab: MainTab): VariableSymbol = when (tab) {
+    MainTab.HOME -> MiuixIcons.Symbol.HomeScreen
+    MainTab.CATEGORY -> MiuixIcons.Symbol.GridView
+    MainTab.RANK -> MiuixIcons.Symbol.Playlist
+    MainTab.MINE -> MiuixIcons.Symbol.Contacts
 }
 
 @Composable
@@ -89,6 +90,7 @@ internal fun MainScreen(
     // 选页与启动接线（拉起下载队列、登录态变化刷未读）都在共享骨架里
     val state = rememberMainScaffoldState(deps = deps, unreadBadge = unreadBadge)
     val tab = state.tab
+    val tabIcons = remember { MainTab.entries.map { tabIcon(it).toImageVector() } }
     // 下载队列进度在“我的”页可见，底栏用角标提示在途任务；在途判定只由 :core 的状态语义给出
     val downloads by deps.downloadManager.queue.updates.collectAsState()
     val activeDownloads = downloads.activeDownloadCount()
@@ -191,12 +193,15 @@ internal fun MainScreen(
                                         minWidth = 48.dp,
                                         minHeight = 48.dp,
                                     ) {
-                                        Icon(
-                                            imageVector = if (railState.isExpanded) {
-                                                MiuixIcons.ChevronBackward
+                                        val railToggleIcon = remember(railState.isExpanded) {
+                                            if (railState.isExpanded) {
+                                                MiuixIcons.Symbol.ChevronBackward.toImageVector()
                                             } else {
-                                                MiuixIcons.ChevronForward
-                                            },
+                                                MiuixIcons.Symbol.ChevronForward.toImageVector()
+                                            }
+                                        }
+                                        Icon(
+                                            imageVector = railToggleIcon,
                                             contentDescription = if (railState.isExpanded) "收起侧栏" else "展开侧栏",
                                         )
                                     }
@@ -206,7 +211,7 @@ internal fun MainScreen(
                                     NavigationRailItem(
                                         selected = tab == index,
                                         onClick = { state.selectTab(index) },
-                                        icon = tabIcon(item),
+                                        icon = tabIcons[index],
                                         label = item.label,
                                         badge = badgeFor(item),
                                     )
@@ -266,7 +271,9 @@ internal fun MainScreen(
                 if (!useRail) {
                     if (barTokens.form == BottomBarForm.DOCKED) {
                         MiuixDockedNavigationBar(
-                            items = MainTab.entries.map { MiuixDockedNavItem(label = it.label, icon = tabIcon(it)) },
+                            items = MainTab.entries.mapIndexed { index, item ->
+                                MiuixDockedNavItem(label = item.label, icon = tabIcons[index])
+                            },
                             selectedIndex = tab,
                             onSelect = state::selectTab,
                             badge = { index -> MainTab.entries.getOrNull(index)?.let(::badgeFor) },
@@ -277,7 +284,9 @@ internal fun MainScreen(
                         // 必须与内容同处 token provider：三层渲染与图标字号都读 LocalGlassBottomBarTokens，
                         // 放到 provider 之外只会永远拿到默认 StandardFloating，尺寸/形态档全部失效。
                         IosLiquidGlassNavigationBar(
-                            items = MainTab.entries.map { NavigationItem(label = it.label, icon = tabIcon(it)) },
+                            items = MainTab.entries.mapIndexed { index, item ->
+                                NavigationItem(label = item.label, icon = tabIcons[index])
+                            },
                             selectedIndex = tab,
                             onItemClick = state::selectTab,
                             backdrop = backdrop,

@@ -108,7 +108,7 @@ keyPassword=your_key_password
 | 类别 | 组件 |
 | :--- | :--- |
 | 语言与构建 | Kotlin 2.4.21、AGP 9.4.1、Gradle 9.8.2、JDK 21 |
-| 界面 | Jetpack Compose（BOM 2026.09.00）、Miuix 0.9.5-rc02、COUI-Kit 17.0.1-alpha1 |
+| 界面 | Jetpack Compose（BOM 2026.09.00）、Miuix 0.9.5-rc06、COUI-Kit 17.0.2-alpha2 |
 | AndroidX | core-ktx 1.19.1、lifecycle 2.11.0、activity-compose 1.13.0 |
 | 协议 | jmcomic-api v1.1.12 |
 | 图片 | Coil 3.6.3、telephoto 0.19.0 |

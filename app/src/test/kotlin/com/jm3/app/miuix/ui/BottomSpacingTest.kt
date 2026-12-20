@@ -114,13 +114,13 @@ class BottomSpacingTest {
                 floatingActionsBottomDp = 93f,
             ),
         )
-        // Miuix NavigationBar 贴底底栏：height=64, contentPadding=64, floatingActionsBottom=85 -> 153 - 84 = 69
+        // Miuix NavigationBar 贴底底栏：height=56, contentPadding=56, floatingActionsBottom=77 -> 145 - 76 = 69
         assertEquals(
             69f,
             glassHomeExtraBottomDp(
                 hasActions = true,
-                floatingBarContentPaddingDp = 64f,
-                floatingActionsBottomDp = 85f,
+                floatingBarContentPaddingDp = 56f,
+                floatingActionsBottomDp = 77f,
             ),
         )
         assertEquals(
@@ -158,13 +158,13 @@ class BottomSpacingTest {
         assertEquals(108f, bottomBarContentPaddingDp(72f, BottomBarSize.GENEROUS, BottomBarForm.FLOATING))
         // 贴底通栏没有底距与呼吸：净空等于条高
         for (size in BottomBarSize.entries) {
-            assertEquals(64f, bottomBarContentPaddingDp(64f, size, BottomBarForm.DOCKED))
+            assertEquals(56f, bottomBarContentPaddingDp(56f, size, BottomBarForm.DOCKED))
         }
     }
 
     @Test
     fun token净空与条高始终来自同一次推导() {
-        // 净空只由「条高 + 底距 + 呼吸」派生：谁把 80/108/64 写回 BottomBarTokens，这里就会对不上。
+        // 净空只由「条高 + 底距 + 呼吸」派生：谁把 80/108/56 写回 BottomBarTokens，这里就会对不上。
         for (size in BottomBarSize.entries) {
             for (form in BottomBarForm.entries) {
                 val tokens = bottomBarTokens(size, form)
@@ -184,6 +184,6 @@ class BottomSpacingTest {
         // 三档结果逐位钉住，防止公式被"化简"成别的数
         assertEquals(80f, bottomBarTokens(BottomBarSize.STANDARD, BottomBarForm.FLOATING).contentPadding.value)
         assertEquals(108f, bottomBarTokens(BottomBarSize.GENEROUS, BottomBarForm.FLOATING).contentPadding.value)
-        assertEquals(64f, bottomBarTokens(BottomBarSize.STANDARD, BottomBarForm.DOCKED).contentPadding.value)
+        assertEquals(56f, bottomBarTokens(BottomBarSize.STANDARD, BottomBarForm.DOCKED).contentPadding.value)
     }
 }

@@ -83,12 +83,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TooltipBox
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Close
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Help
-import top.yukonga.miuix.kmp.icon.extended.Promotions
-import top.yukonga.miuix.kmp.icon.extended.Search
-import top.yukonga.miuix.kmp.icon.extended.Weeks
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Help
+import top.yukonga.miuix.kmp.icon.symbol.Promotions
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Weeks
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -181,7 +182,7 @@ internal fun HomeScreen(
                         CollapsibleSearchAction(state = searchCollapse)
                         TooltipBox(text = "每周必看") {
                             IconButton(onClick = nav::week) {
-                                Icon(imageVector = MiuixIcons.Weeks, contentDescription = "每周必看")
+                                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Weeks), contentDescription = "每周必看")
                             }
                         }
                     },
@@ -215,7 +216,7 @@ internal fun HomeScreen(
                                             minHeight = 44.dp,
                                         ) {
                                             Icon(
-                                                imageVector = MiuixIcons.Help,
+                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Help),
                                                 contentDescription = "搜索语法帮助",
                                                 tint = MiuixTheme.colorScheme.onSurfaceContainerHigh,
                                                 modifier = Modifier.size(16.dp),
@@ -232,7 +233,7 @@ internal fun HomeScreen(
                         outsideEndAction = {
                             IconButton(onClick = state::submitSearch) {
                                 Icon(
-                                    imageVector = MiuixIcons.Search,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                                     contentDescription = "搜索",
                                 )
                             }
@@ -260,13 +261,13 @@ internal fun HomeScreen(
                 GlassFloatingActionBar(
                     items = listOf(
                         GlassFabItem(
-                            icon = MiuixIcons.Promotions,
+                            icon = MiuixIcons.Symbol.Promotions,
                             contentDescription = "随机看一部",
                             onClick = state::openRandom,
                         ),
                         GlassFabItem(
                             // 库里没有现成的向上箭头，用标准返回箭头顺时针转 90° 得到有箭杆的「↑」
-                            icon = MiuixIcons.Back,
+                            icon = MiuixIcons.Symbol.Back,
                             contentDescription = "回到顶部",
                             onClick = { scope.launch { listState.animateScrollToItem(0) } },
                             rotationDegrees = 90f,
@@ -504,7 +505,7 @@ private fun SearchHistoryCard(
                         minHeight = 48.dp,
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Basic.Close,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                             contentDescription = "删除该记录",
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(14.dp),

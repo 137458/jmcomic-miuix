@@ -27,17 +27,18 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.FolderFill
-import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
-import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.VerticalSplit
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.HorizontalSplit
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.VerticalSplit
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 阅读器顶栏与底栏：沉浸页不折叠的玻璃顶栏，以及底部悬浮工具栏的覆盖层。 */
@@ -66,7 +67,7 @@ internal fun ReaderTopBar(
             color = Color.Transparent,
             actions = {
                 IconButton(onClick = { prevChapter?.let { onOpenChapter(it.id) } }, enabled = prevChapter != null) {
-                    Icon(imageVector = MiuixIcons.ChevronBackward, contentDescription = "上一话")
+                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward), contentDescription = "上一话")
                 }
                 MinTouchTarget(
                     onClick = {
@@ -83,7 +84,7 @@ internal fun ReaderTopBar(
                     )
                 }
                 IconButton(onClick = { nextChapter?.let { onOpenChapter(it.id) } }, enabled = nextChapter != null) {
-                    Icon(imageVector = MiuixIcons.ChevronForward, contentDescription = "下一话")
+                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward), contentDescription = "下一话")
                 }
             },
         )
@@ -126,22 +127,22 @@ internal fun ReaderToolbar(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ActionCell(
-                    icon = if (horizontal) MiuixIcons.VerticalSplit else MiuixIcons.HorizontalSplit,
+                    icon = if (horizontal) MiuixIcons.Symbol.VerticalSplit else MiuixIcons.Symbol.HorizontalSplit,
                     label = if (horizontal) "直向阅读" else "左右阅读",
                     onClick = onToggleMode,
                     modifier = Modifier.width(66.dp),
                 )
-                ActionCell(icon = MiuixIcons.ListView, label = "章节", onClick = onChapters, modifier = Modifier.width(66.dp))
-                ActionCell(icon = MiuixIcons.Messages, label = "评论", onClick = onComments, modifier = Modifier.width(66.dp))
+                ActionCell(icon = MiuixIcons.Symbol.ListView, label = "章节", onClick = onChapters, modifier = Modifier.width(66.dp))
+                ActionCell(icon = MiuixIcons.Symbol.Messages, label = "评论", onClick = onComments, modifier = Modifier.width(66.dp))
                 ActionCell(
-                    icon = if (favorited) MiuixIcons.FolderFill else MiuixIcons.Folder,
+                    icon = if (favorited) MiuixIcons.Symbol.FolderFill else MiuixIcons.Symbol.Folder,
                     label = "收藏",
                     active = favorited,
                     onClick = onFavorite,
                     modifier = Modifier.width(66.dp),
                 )
                 ActionCell(
-                    icon = if (liked) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+                    icon = if (liked) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites,
                     label = "喜欢",
                     active = liked,
                     onClick = onLike,

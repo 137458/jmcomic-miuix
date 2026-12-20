@@ -90,8 +90,9 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Weeks
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Weeks
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 
 /** 浏览模式：分类走 categories/filter，榜单为排序+时间参数近似（同一接口）。 */
@@ -171,7 +172,7 @@ internal fun BrowseScreen(
                 actions = {
                     IconButton(onClick = { browse.refresh(byPull = true) }, enabled = !refreshing) {
                         Icon(
-                            imageVector = MiuixIcons.Refresh,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                             contentDescription = "刷新",
                             modifier = Modifier.size(24.dp),
                         )
@@ -179,7 +180,7 @@ internal fun BrowseScreen(
                     if (activeTag == null) {
                         IconButton(onClick = nav::weeklyUpdates) {
                             Icon(
-                                imageVector = MiuixIcons.Weeks,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Weeks),
                                 contentDescription = "每周连载更新",
                                 modifier = Modifier.size(24.dp),
                             )

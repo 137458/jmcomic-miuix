@@ -110,15 +110,16 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TooltipBox
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.FolderFill
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.icon.extended.Weeks
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Weeks
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -413,7 +414,7 @@ internal fun AlbumDetailScreen(
                                 // 纯图标动作挂 Tooltip：长按即可确认语义，避免误触分享/批量下载
                                 TooltipBox(text = "分享") {
                                     IconButton(onClick = { scaffold.share(loadedDetail) }) {
-                                        Icon(MiuixIcons.Share, contentDescription = "分享")
+                                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Share), contentDescription = "分享")
                                     }
                                 }
                                 if (loadedDetail.chapters.size > 1) {
@@ -421,7 +422,7 @@ internal fun AlbumDetailScreen(
                                         IconButton(
                                             onClick = { scaffold.downloadAll(loadedDetail.id, loadedDetail.chapters) },
                                         ) {
-                                            Icon(imageVector = MiuixIcons.Download, contentDescription = "下载全部")
+                                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Download), contentDescription = "下载全部")
                                         }
                                     }
                                 }
@@ -711,7 +712,7 @@ private fun DetailHeader(
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.Contacts,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Contacts),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp),
@@ -760,14 +761,14 @@ private fun DetailHeader(
             Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     ActionCell(
-                        icon = if (favorited) MiuixIcons.FolderFill else MiuixIcons.Folder,
+                        icon = if (favorited) MiuixIcons.Symbol.FolderFill else MiuixIcons.Symbol.Folder,
                         label = if (favorited) "已收藏" else "收藏",
                         enabled = !favoriteBusy,
                         onClick = onFavorite,
                         modifier = Modifier.weight(1f),
                     )
                     ActionCell(
-                        icon = if (liked) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+                        icon = if (liked) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites,
                         label = if (liked) "已喜欢" else "喜欢",
                         enabled = !likeBusy,
                         onClick = onLike,
@@ -775,7 +776,7 @@ private fun DetailHeader(
                     )
                     if (loggedIn) {
                         ActionCell(
-                            icon = MiuixIcons.Weeks,
+                            icon = MiuixIcons.Symbol.Weeks,
                             label = when {
                                 trackingBusy -> "处理中"
                                 tracking == true -> "追更中"
@@ -788,7 +789,7 @@ private fun DetailHeader(
                     }
                     if (onDownloadAll != null) {
                         ActionCell(
-                            icon = MiuixIcons.Download,
+                            icon = MiuixIcons.Symbol.Download,
                             label = "下载",
                             onClick = onDownloadAll,
                             modifier = Modifier.weight(1f),
@@ -822,7 +823,7 @@ private fun DescriptionSection(
                 modifier = Modifier.padding(end = SectionHorizontalPadding),
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Copy,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                     contentDescription = "复制简介",
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(18.dp),
@@ -889,7 +890,7 @@ private fun AlbumInfoCard(
                     minHeight = 48.dp,
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Copy,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                         contentDescription = "复制车号",
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(16.dp),
@@ -942,7 +943,7 @@ private fun ChapterGroupCard(
                     onClick = { onRead(chapter.id) },
                     endActions = {
                         IconButton(onClick = { onDownload(chapter, title) }) {
-                            Icon(MiuixIcons.Download, contentDescription = "下载")
+                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Download), contentDescription = "下载")
                         }
                     },
                 )

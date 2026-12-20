@@ -32,7 +32,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -98,7 +100,7 @@ fun ActionCell(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: VariableSymbol? = null,
     glyph: String? = null,
     enabled: Boolean = true,
     active: Boolean = false,
@@ -120,7 +122,7 @@ fun ActionCell(
     ) {
         if (icon != null) {
             Icon(
-                imageVector = icon,
+                painter = rememberSymbolPainter(icon),
                 contentDescription = label,
                 tint = color,
                 modifier = Modifier.size(22.dp),
@@ -145,7 +147,7 @@ fun ActionCell(
 fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
         Icon(
-            imageVector = MiuixIcons.Back,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
             contentDescription = "返回",
             modifier = Modifier.size(24.dp),
         )

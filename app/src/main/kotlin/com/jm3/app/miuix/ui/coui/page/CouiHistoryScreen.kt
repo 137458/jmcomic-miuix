@@ -103,8 +103,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Play
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /**
  * 统一的「观看记录」页（ColorOS 皮肤）：
@@ -191,7 +192,7 @@ internal fun CouiHistoryScreen(
                     selectedTab == HISTORY_TAB_LOCAL && albums.isNotEmpty() -> {
                         {
                             CouiTopBarAction(
-                                icon = MiuixIcons.Delete,
+                                icon = MiuixIcons.Symbol.Delete.toImageVector(),
                                 contentDescription = HISTORY_CLEAR_TITLE,
                                 onClick = { history.requestClearConfirm() },
                             )
@@ -564,7 +565,7 @@ private fun CouiLocalHistoryRowCard(
                 modifier = Modifier.padding(end = 10.dp),
             ) {
                 CouiHistoryIconButton(
-                    icon = MiuixIcons.Play,
+                    icon = MiuixIcons.Symbol.Play.toImageVector(),
                     contentDescription = "继续阅读",
                     enabled = true,
                     onClick = onResume,

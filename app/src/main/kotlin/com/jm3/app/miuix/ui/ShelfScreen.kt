@@ -46,10 +46,11 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Pause
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -135,24 +136,24 @@ internal fun ShelfScreen(
                                 DownloadAction.Open -> IconButton(
                                     onClick = { nav.reader(record.photoId, albumId) },
                                 ) {
-                                    Icon(MiuixIcons.Play, contentDescription = actionLabel)
+                                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Play), contentDescription = actionLabel)
                                 }
                                 DownloadAction.Pause -> IconButton(
                                     onClick = { shelf.performPrimaryAction(record, row) },
                                 ) {
-                                    Icon(MiuixIcons.Pause, contentDescription = actionLabel)
+                                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Pause), contentDescription = actionLabel)
                                 }
                                 DownloadAction.Resume, DownloadAction.Retry -> IconButton(
                                     onClick = { shelf.performPrimaryAction(record, row) },
                                 ) {
-                                    Icon(MiuixIcons.Refresh, contentDescription = actionLabel)
+                                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh), contentDescription = actionLabel)
                                 }
                             }
                             IconButton(
                                 onClick = { shelf.requestDelete(record) },
                             ) {
                                 Icon(
-                                    MiuixIcons.Delete,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                                     contentDescription = "删除",
                                     tint = MiuixTheme.colorScheme.error,
                                 )

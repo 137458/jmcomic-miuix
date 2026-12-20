@@ -82,9 +82,10 @@ import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -182,7 +183,7 @@ internal fun HistoryScreen(
                                     enabled = !watchSnapshot.refreshing,
                                 ) {
                                     Icon(
-                                        imageVector = MiuixIcons.Refresh,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                                         contentDescription = "刷新云端观看记录",
                                     )
                                 }
@@ -451,10 +452,10 @@ private fun AlbumHistoryCard(
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onResume) {
-                    Icon(imageVector = MiuixIcons.Play, contentDescription = "继续阅读")
+                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Play), contentDescription = "继续阅读")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(imageVector = MiuixIcons.Delete, contentDescription = "删除该作品记录")
+                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除该作品记录")
                 }
             }
         },
@@ -484,7 +485,7 @@ private fun CloudWatchHistoryCard(
                 onClick = onDelete,
                 enabled = !deleting,
             ) {
-                Icon(imageVector = MiuixIcons.Delete, contentDescription = "删除观看记录")
+                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除观看记录")
             }
         },
     )

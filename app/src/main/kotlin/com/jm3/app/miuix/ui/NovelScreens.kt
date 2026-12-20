@@ -104,13 +104,13 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.FolderFill
-import top.yukonga.miuix.kmp.icon.extended.Messages
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -900,21 +900,21 @@ private fun NovelDetailHeader(
         Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 ActionCell(
-                    icon = if (detail.favorite) MiuixIcons.FolderFill else MiuixIcons.Folder,
+                    icon = if (detail.favorite) MiuixIcons.Symbol.FolderFill else MiuixIcons.Symbol.Folder,
                     label = "收藏",
                     active = detail.favorite,
                     modifier = Modifier.weight(1f),
                     onClick = onToggleFavorite,
                 )
                 ActionCell(
-                    icon = if (detail.liked) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+                    icon = if (detail.liked) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites,
                     label = "喜欢",
                     active = detail.liked,
                     modifier = Modifier.weight(1f),
                     onClick = onToggleLike,
                 )
                 ActionCell(
-                    icon = MiuixIcons.Messages,
+                    icon = MiuixIcons.Symbol.Messages,
                     label = "评论",
                     active = false,
                     modifier = Modifier.weight(1f),
@@ -1304,22 +1304,22 @@ private fun NovelReaderToolbar(
         ) {
             ActionCell(glyph = "A", label = "字号", onClick = onFont, modifier = Modifier.width(66.dp))
             ActionCell(
-                icon = MiuixIcons.ChevronBackward,
+                icon = MiuixIcons.Symbol.ChevronBackward,
                 label = "上一章",
                 enabled = canPrev,
                 onClick = onPrev,
                 modifier = Modifier.width(66.dp),
             )
             ActionCell(
-                icon = MiuixIcons.ChevronForward,
+                icon = MiuixIcons.Symbol.ChevronForward,
                 label = "下一章",
                 enabled = canNext,
                 onClick = onNext,
                 modifier = Modifier.width(66.dp),
             )
-            ActionCell(icon = MiuixIcons.Messages, label = "评论", onClick = onComments, modifier = Modifier.width(66.dp))
+            ActionCell(icon = MiuixIcons.Symbol.Messages, label = "评论", onClick = onComments, modifier = Modifier.width(66.dp))
             ActionCell(
-                icon = if (favorited) MiuixIcons.FolderFill else MiuixIcons.Folder,
+                icon = if (favorited) MiuixIcons.Symbol.FolderFill else MiuixIcons.Symbol.Folder,
                 label = "收藏",
                 active = favorited,
                 onClick = onFavorite,
