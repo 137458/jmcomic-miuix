@@ -28,14 +28,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +104,7 @@ import com.jm3.app.miuix.ui.coui.component.COUI_COMMENT_MAX_INDENT_DEPTH
 import com.jm3.app.miuix.ui.coui.component.CouiAppScaffold
 import com.jm3.app.miuix.ui.coui.component.CouiDetailSplitHandle
 import com.jm3.app.miuix.ui.coui.component.CouiCommentRow
+import com.jm3.app.miuix.ui.coui.component.CouiCommentLimitTransformation
 import com.jm3.app.miuix.ui.coui.component.CouiDetailActionTile
 import com.jm3.app.miuix.ui.coui.component.CouiDetailButtonShape
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
@@ -1331,13 +1336,20 @@ private fun CouiReplyDialog(
     val scheme = CouiKitTheme.colorScheme
     val retainedAuthor = rememberRetainedTarget(targetAuthor?.takeIf { it.isNotBlank() })
     var replyText by rememberSavedDialogDraft(isOpen = visible, targetKey = targetKey ?: retainedAuthor)
+    val editor = rememberTextFieldState()
+    LaunchedEffect(visible, targetKey, retainedAuthor) {
+        if (visible) editor.setTextAndPlaceCursorAtEnd(replyText)
+    }
+    LaunchedEffect(editor) {
+        snapshotFlow { editor.text.toString() }.collect { replyText = it }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         visible = visible,
         confirmAction = CouiDialogAction(
             text = if (busy) "发送中…" else "发送",
-            onClick = { onSend(replyText) },
-            enabled = !busy && replyText.isNotBlank(),
+            onClick = { onSend(editor.text.toString().trim()) },
+            enabled = !busy && editor.text.toString().isNotBlank(),
             style = CouiDialogActionStyle.Primary,
             colors = CouiDialogDefaults.primaryActionColors(scheme.accent),
         ),
@@ -1347,11 +1359,11 @@ private fun CouiReplyDialog(
         title = if (retainedAuthor != null) "回复 $retainedAuthor" else "回复",
     ) {
         UnderlinedTextField(
-            value = replyText,
-            onValueChange = { replyText = couiClampCommentInput(it) },
+            state = editor,
+            inputTransformation = CouiCommentLimitTransformation,
             placeholder = "写下你的回复（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
             clearable = true,
-            counter = "${replyText.length}/$COMMENT_REPLY_MAX_LENGTH",
+            counter = "${editor.text.length}/$COMMENT_REPLY_MAX_LENGTH",
             minLines = 4,
             maxLines = 8,
             modifier = Modifier

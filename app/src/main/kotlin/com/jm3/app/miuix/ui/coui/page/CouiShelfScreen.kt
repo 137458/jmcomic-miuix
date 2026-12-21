@@ -36,6 +36,7 @@ import com.jm3.app.miuix.ui.LocalWideLayout
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiLoadMoreFooter
 import com.jm3.app.miuix.ui.coui.component.CouiLoadingGroup
+import com.jm3.app.miuix.ui.coui.component.CouiLinearProgressBar
 import com.jm3.app.miuix.ui.coui.component.CouiMinTouchTarget
 import com.jm3.app.miuix.ui.coui.component.CouiScreenScaffold
 import com.jm3.app.miuix.ui.coui.component.CouiWorkCardTokens
@@ -210,7 +211,6 @@ private fun CouiShelfCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val scheme = CouiKitTheme.colorScheme
     CouiWorkGridCard(
         title = title,
         coverUrl = coverUrl,
@@ -233,8 +233,6 @@ private fun CouiShelfCard(
                 CouiShelfProgress(
                     donePages = row.donePages,
                     total = row.total,
-                    container = scheme.container,
-                    accent = scheme.accent,
                 )
             }
         },
@@ -246,25 +244,15 @@ private fun CouiShelfCard(
 private fun ColumnScope.CouiShelfProgress(
     donePages: Int,
     total: Int,
-    container: androidx.compose.ui.graphics.Color,
-    accent: androidx.compose.ui.graphics.Color,
 ) {
     val fraction = if (total > 0) (donePages.toFloat() / total).coerceIn(0f, 1f) else 0f
-    Box(
+    CouiLinearProgressBar(
+        progress = fraction,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp)
-            .height(3.dp)
-            .clip(CircleShape)
-            .background(container),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction)
-                .fillMaxHeight()
-                .background(accent),
-        )
-    }
+            .padding(top = 2.dp),
+        height = 3.dp,
+    )
 }
 
 /** 栅格格卡右上角的删除角标：落在封面点击区里，自己消费点击，不触发整卡主操作。 */

@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +81,7 @@ import com.jm3.app.miuix.ui.coui.component.CouiPrimaryActionButton
 import com.jm3.app.miuix.ui.coui.component.CouiAppScaffold
 import com.jm3.app.miuix.ui.coui.component.CouiDetailSplitHandle
 import com.jm3.app.miuix.ui.coui.component.CouiCommentRow
+import com.jm3.app.miuix.ui.coui.component.couiInputLengthLimit
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiGroupRow
 import com.jm3.app.miuix.ui.coui.component.CouiGroupTitle
@@ -129,6 +133,7 @@ private const val NOVEL_DESCRIPTION_COLLAPSE_THRESHOLD = 80
 
 /** 单条评论正文上限：与小说评论接口一致。 */
 private const val NOVEL_COMMENT_MAX_LENGTH = 300
+private val NovelCommentLimitTransformation = couiInputLengthLimit(NOVEL_COMMENT_MAX_LENGTH)
 
 /** 评论正文最多铺多少行，超出交给「展开回复」与翻页，不把一屏塞满。 */
 private const val NOVEL_COMMENT_BODY_MAX_LINES = 12
@@ -1283,14 +1288,21 @@ private fun CouiNovelReplyDialog(
     val scheme = CouiKitTheme.colorScheme
     val author = rememberRetainedTarget(targetAuthor)?.takeIf { it.isNotBlank() }
     var replyText by rememberSavedDialogDraft(isOpen = visible, targetKey = targetKey ?: author)
+    val editor = rememberTextFieldState()
+    LaunchedEffect(visible, targetKey, author) {
+        if (visible) editor.setTextAndPlaceCursorAtEnd(replyText)
+    }
+    LaunchedEffect(editor) {
+        snapshotFlow { editor.text.toString() }.collect { replyText = it }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         visible = visible,
         material = couiDialogMaterial(),
         confirmAction = CouiDialogAction(
             text = if (busy) "发送中…" else "发送",
-            onClick = { onSend(replyText) },
-            enabled = !busy && replyText.isNotBlank(),
+            onClick = { onSend(editor.text.toString()) },
+            enabled = !busy && editor.text.toString().isNotBlank(),
             style = CouiDialogActionStyle.Primary,
             colors = CouiDialogDefaults.primaryActionColors(scheme.accent),
         ),
@@ -1300,12 +1312,11 @@ private fun CouiNovelReplyDialog(
         placement = CouiDialogPlacement.Bottom,
     ) {
         UnderlinedTextField(
-            value = replyText,
-            // 上限与评论区一致：回复走的也是小说评论接口，超长会被服务端整条拒掉
-            onValueChange = { replyText = it.take(NOVEL_COMMENT_MAX_LENGTH) },
+            state = editor,
+            inputTransformation = NovelCommentLimitTransformation,
             placeholder = "写下你的回复（最多 $NOVEL_COMMENT_MAX_LENGTH 字）",
             clearable = true,
-            counter = "${replyText.length}/$NOVEL_COMMENT_MAX_LENGTH",
+            counter = "${editor.text.length}/$NOVEL_COMMENT_MAX_LENGTH",
             minLines = 4,
             maxLines = 8,
             modifier = Modifier

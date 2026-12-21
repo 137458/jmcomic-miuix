@@ -59,7 +59,7 @@ JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用基于
 
 ## 附录 源码构建
 
-以下步骤面向从源码构建的开发者。命令为 Windows 写法，非 Windows 平台改用 `./gradlew`。
+以下步骤面向从源码构建 Android 安装包的开发者。仓库只发布 Android 应用，不提供 Windows/Desktop 产品目标；命令按当前主机的 Gradle wrapper 执行。
 
 ### 环境准备
 
@@ -99,9 +99,9 @@ keyPassword=your_key_password
 | 模块 | 职责 | 测试规模 |
 | :--- | :--- | :--- |
 | `:core` | 纯 Kotlin JVM，协议与领域逻辑，无 Android 依赖 | 82 个测试类、791 个用例 |
-| `:app` | Jetpack Compose 界面，HyperOS 与 ColorOS 双界面风格 | 141 个测试类、1,271 个用例 |
+| `:app` | Jetpack Compose 界面，HyperOS 与 ColorOS 双界面风格 | 142 个测试类、1,273 个用例 |
 
-全仓合计 223 个测试类与 2,062 个用例，当前全部通过。`:core` 测试运行于 JVM，无需设备。
+全仓合计 224 个测试类与 2,064 个用例，当前全部通过。`:core` 测试运行于 JVM，无需设备。
 
 ### 技术栈
 

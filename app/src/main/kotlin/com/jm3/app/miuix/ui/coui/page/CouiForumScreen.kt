@@ -18,12 +18,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +62,7 @@ import com.jm3.app.miuix.ui.components.COMMENT_REPLY_MAX_LENGTH
 import com.jm3.app.miuix.ui.rememberSavedDialogDraft
 import com.jm3.app.miuix.ui.GlassSnackbarHost
 import com.jm3.app.miuix.ui.coui.component.CouiCommentRow
+import com.jm3.app.miuix.ui.coui.component.CouiCommentLimitTransformation
 import com.jm3.app.miuix.ui.coui.component.CouiEmptyGroup
 import com.jm3.app.miuix.ui.coui.component.CouiFeedRefreshAction
 import com.jm3.app.miuix.ui.coui.component.CouiGroupRow
@@ -691,13 +695,20 @@ private fun CouiForumInputDialog(
 ) {
     val scheme = CouiKitTheme.colorScheme
     var draft by rememberSavedDialogDraft(isOpen = visible, targetKey = targetKey)
+    val editor = rememberTextFieldState()
+    LaunchedEffect(visible, targetKey) {
+        if (visible) editor.setTextAndPlaceCursorAtEnd(draft)
+    }
+    LaunchedEffect(editor) {
+        snapshotFlow { editor.text.toString() }.collect { draft = it }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         visible = visible,
         confirmAction = CouiDialogAction(
             text = if (busy) busyConfirmText else confirmText,
-            onClick = { onSend(draft.trim()) },
-            enabled = !busy && draft.isNotBlank(),
+            onClick = { onSend(editor.text.toString().trim()) },
+            enabled = !busy && editor.text.toString().isNotBlank(),
             style = CouiDialogActionStyle.Primary,
             colors = CouiDialogDefaults.primaryActionColors(scheme.accent),
         ),
@@ -709,11 +720,11 @@ private fun CouiForumInputDialog(
         placement = CouiDialogPlacement.Bottom,
     ) {
         UnderlinedTextField(
-            value = draft,
-            onValueChange = { draft = it.take(COMMENT_REPLY_MAX_LENGTH) },
+            state = editor,
+            inputTransformation = CouiCommentLimitTransformation,
             placeholder = placeholder,
             clearable = true,
-            counter = draft.length.toString() + "/" + COMMENT_REPLY_MAX_LENGTH,
+            counter = editor.text.length.toString() + "/" + COMMENT_REPLY_MAX_LENGTH,
             minLines = 4,
             maxLines = 8,
             modifier = Modifier

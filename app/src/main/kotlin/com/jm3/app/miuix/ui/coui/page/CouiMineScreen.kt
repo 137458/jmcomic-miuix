@@ -34,9 +34,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +61,7 @@ import com.jm3.app.miuix.ui.coui.component.CouiAppScaffold
 import com.jm3.app.miuix.ui.coui.component.CouiErrorGroup
 import com.jm3.app.miuix.ui.coui.component.CouiFeedLoginGroup
 import com.jm3.app.miuix.ui.coui.component.CouiLoadingGroup
+import com.jm3.app.miuix.ui.coui.component.CouiLinearProgressBar
 import com.jm3.app.miuix.ui.coui.component.CouiAvatar
 import com.jm3.app.miuix.ui.coui.component.CouiMinTouchTarget
 import com.jm3.app.miuix.ui.coui.component.couiDialogMaterial
@@ -526,28 +524,12 @@ private fun MineCheckInGroup(
                             color = scheme.onSurfaceVariant,
                         )
                     }
-                    // 进度条按胶囊轮廓绘制，与 COUI 的圆角语言保持一致
-                    Box(
+                    CouiLinearProgressBar(
+                        progress = display.progress.coerceIn(0f, 1f),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CouiCapsuleShape)
-                            .background(scheme.outlineVariant)
-                            .semantics {
-                                progressBarRangeInfo = ProgressBarRangeInfo(
-                                    current = display.progress.coerceIn(0f, 1f),
-                                    range = 0f..1f,
-                                )
-                            },
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(display.progress.coerceIn(0f, 1f))
-                                .fillMaxHeight()
-                                .clip(CouiCapsuleShape)
-                                .background(scheme.accent),
-                        )
-                    }
+                            .fillMaxWidth(),
+                        height = 4.dp,
+                    )
                     if (display.missedDays > 0) {
                         Text(
                             text = "本月已有 ${display.missedDays} 天未签到",

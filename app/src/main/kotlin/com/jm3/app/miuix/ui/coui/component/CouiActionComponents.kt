@@ -33,10 +33,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +101,7 @@ import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.couiTouchMotion
 import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
+import com.itos.coui.progressbar.ProgressBar
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
@@ -578,16 +584,26 @@ internal fun CouiInlineCommentComposer(
     busyLabel: String = "发表中…",
     contentPadding: PaddingValues = PaddingValues(vertical = 8.dp),
 ) {
+    val editor = rememberTextFieldState(initialText = text)
+    val latestOnTextChange by rememberUpdatedState(onTextChange)
+    LaunchedEffect(text) {
+        if (editor.text.toString() != text) {
+            editor.setTextAndPlaceCursorAtEnd(text)
+        }
+    }
+    LaunchedEffect(editor) {
+        snapshotFlow { editor.text.toString() }.collect { latestOnTextChange(it) }
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         UnderlinedTextField(
-            value = text,
-            onValueChange = onTextChange,
+            state = editor,
+            inputTransformation = couiInputLengthLimit(maxLength),
             enabled = !busy,
             clearable = true,
             minLines = 3,
             maxLines = 6,
             placeholder = placeholder,
-            counter = "${text.length}/$maxLength",
+            counter = "${editor.text.length}/$maxLength",
             contentPadding = contentPadding,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -597,23 +613,77 @@ internal fun CouiInlineCommentComposer(
             horizontalArrangement = Arrangement.End,
         ) {
             Button(
-                text = if (busy) busyLabel else idleLabel,
-                enabled = !busy && text.isNotBlank(),
+                enabled = !busy && editor.text.toString().isNotBlank(),
                 style = CouiButtonStyle.Primary,
                 onClick = onSend,
-            )
+            ) {
+                Text(
+                    text = if (busy) busyLabel else idleLabel,
+                    kind = CouiTextKind.Button,
+                )
+            }
         }
     }
 }
 
 /**
- * COUI 胶囊水平进度条：确定进度平滑补间填充，[progress] 为 null 时显示连续滑移的不定态光带。
+ * COUI 进度条：API 33 及以上的确定进度使用组件库原生实现，旧系统与不定态保留本地降级。
+ * [progress] 为 null 时使用连续滑移的不定态光带，避免原生播放态在不同版本上没有可见进度段。
  */
 @Composable
 internal fun CouiLinearProgressBar(
     progress: Float?,
     modifier: Modifier = Modifier,
     height: Dp = 6.dp,
+) {
+    val progressSemantics = Modifier.semantics {
+        progressBarRangeInfo = progress?.let {
+            ProgressBarRangeInfo(it.coerceIn(0f, 1f), 0f..1f)
+        } ?: ProgressBarRangeInfo.Indeterminate
+    }
+    val resolvedModifier = modifier.then(progressSemantics)
+    if (Build.VERSION.SDK_INT >= 33 && progress != null) {
+        CouiNativeProgressBar(
+            progress = progress,
+            modifier = resolvedModifier,
+            height = height,
+        )
+        return
+    }
+    CouiLegacyLinearProgressBar(progress = progress, modifier = resolvedModifier, height = height)
+}
+
+@RequiresApi(33)
+@Composable
+private fun CouiNativeProgressBar(
+    progress: Float,
+    modifier: Modifier,
+    height: Dp,
+) {
+    val dark = CouiTheme.isDark
+    val scheme = CouiTheme.colorSchemeFor(dark)
+    val trackColor = scheme.accent.copy(alpha = if (dark) 0.22f else 0.14f)
+    ProgressBar(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = height),
+        progress = progress.coerceIn(0f, 1f),
+        playing = false,
+        enabled = false,
+        showConicLight = false,
+        expandBackgroundOnPress = false,
+        dark = dark,
+        thickness = height,
+        color = scheme.accent,
+        trackColor = trackColor,
+    )
+}
+
+@Composable
+private fun CouiLegacyLinearProgressBar(
+    progress: Float?,
+    modifier: Modifier,
+    height: Dp,
 ) {
     val dark = CouiTheme.isDark
     val scheme = CouiTheme.colorSchemeFor(dark)

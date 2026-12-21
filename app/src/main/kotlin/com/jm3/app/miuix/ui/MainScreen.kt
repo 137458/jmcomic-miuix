@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.jm3.app.miuix.ScreenDeps
-import com.jm3.app.miuix.ui.glass.IosLiquidGlassNavigationBar
 import com.jm3.app.miuix.ui.glass.LocalFloatingBarContentPadding
 import com.jm3.app.miuix.ui.glass.LocalGlassBottomBarTokens
 import com.jm3.app.miuix.ui.glass.layerBackdropSource
@@ -54,7 +53,6 @@ import com.jm3.core.session.UnreadBadge
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -280,16 +278,13 @@ internal fun MainScreen(
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     } else {
-                        // 液态玻璃胶囊底栏：浮在内容之上以采样页面背景，宽度由内容与官方规范上限决定。
-                        // 必须与内容同处 token provider：三层渲染与图标字号都读 LocalGlassBottomBarTokens，
-                        // 放到 provider 之外只会永远拿到默认 StandardFloating，尺寸/形态档全部失效。
-                        IosLiquidGlassNavigationBar(
+                        MiuixFloatingNavigationBar(
                             items = MainTab.entries.mapIndexed { index, item ->
-                                NavigationItem(label = item.label, icon = tabIcons[index])
+                                MiuixFloatingNavItem(label = item.label, icon = tabIcons[index])
                             },
                             selectedIndex = tab,
-                            onItemClick = state::selectTab,
-                            backdrop = backdrop,
+                            onSelect = state::selectTab,
+                            size = barTokens.size,
                             modifier = Modifier.align(Alignment.BottomCenter),
                             badge = { index -> MainTab.entries.getOrNull(index)?.let(::badgeFor) },
                         )

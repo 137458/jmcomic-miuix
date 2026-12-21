@@ -26,7 +26,7 @@ internal val GlassTier.drawsBackdrop: Boolean
  * 降级必须单调：能力越少画的级越低，且一次只降一级——请求液态玻璃而设备没有着色器时，
  * 停在实色等于把可用的模糊能力也丢掉，底栏会突然变成一块死板色块。
  *
- * @param hasBackdrop 是否拿到了采样源（[FloatingBottomBar] 的 backdrop、GlassScaffold 的 LocalGlassBackdrop）
+ * @param hasBackdrop 是否拿到了采样源（页面 backdrop 或 GlassScaffold 的 LocalGlassBackdrop）
  * @param shaderSupported 是否有运行时着色器
  * @param requested 调用方希望的形态：默认液态玻璃，降级由本函数决定
  * @param style 皮肤玻璃配方：ColorOS 均匀磨砂不依赖运行时着色器
@@ -34,13 +34,13 @@ internal val GlassTier.drawsBackdrop: Boolean
 internal fun resolveGlassTier(
     hasBackdrop: Boolean,
     shaderSupported: Boolean,
-    requested: FloatingBottomBarMode = FloatingBottomBarMode.LiquidGlass,
+    requested: GlassSurfaceMode = GlassSurfaceMode.LiquidGlass,
     style: GlassStyle = GlassStyle.Liquid,
 ): GlassTier = when {
     !hasBackdrop -> GlassTier.Solid
     style == GlassStyle.Frosted -> GlassTier.Blur
-    requested == FloatingBottomBarMode.Blur -> GlassTier.Blur
-    requested == FloatingBottomBarMode.LiquidGlass ->
+    requested == GlassSurfaceMode.Blur -> GlassTier.Blur
+    requested == GlassSurfaceMode.LiquidGlass ->
         if (shaderSupported) GlassTier.LiquidGlass else GlassTier.Blur
     else -> GlassTier.Solid
 }
@@ -50,8 +50,8 @@ internal fun resolveGlassTier(
  *
  * 真正能画出哪一级仍由 [resolveGlassTier] 决定（没有采样源时模糊同样会退成实色）。
  */
-internal fun defaultFloatingBottomBarMode(
+internal fun defaultGlassSurfaceMode(
     hasBackdrop: Boolean,
     shaderSupported: Boolean,
-): FloatingBottomBarMode =
-    if (hasBackdrop && shaderSupported) FloatingBottomBarMode.LiquidGlass else FloatingBottomBarMode.Blur
+): GlassSurfaceMode =
+    if (hasBackdrop && shaderSupported) GlassSurfaceMode.LiquidGlass else GlassSurfaceMode.Blur

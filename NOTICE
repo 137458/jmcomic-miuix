@@ -14,17 +14,17 @@ JM3 Miuix 是 JM Comic（18comic）的第三方 Android 客户端。应用 ID �
 
 69 个文件均以 `// SPDX-License-Identifier: Apache-2.0` 作为首行。文件按所在目录分组列出。
 
-- `coui/component/`（10 个）：`CouiActionComponents.kt`、`CouiAppComponents.kt`、`CouiDetailSplitPane.kt`、`CouiDialogPolicy.kt`、`CouiFeedComponents.kt`、`CouiLoadingStates.kt`、`CouiNavigationComponents.kt`、`CouiPageState.kt`、`CouiScreenScaffold.kt`、`CouiWorkCard.kt`。
+- `coui/component/`（11 个）：`CouiActionComponents.kt`、`CouiAppComponents.kt`、`CouiDetailSplitPane.kt`、`CouiDialogPolicy.kt`、`CouiFeedComponents.kt`、`CouiInputTransformations.kt`、`CouiLoadingStates.kt`、`CouiNavigationComponents.kt`、`CouiPageState.kt`、`CouiScreenScaffold.kt`、`CouiWorkCard.kt`。
 - `coui/page/`（26 个）：`CouiAlbumDetailChapters.kt`、`CouiAlbumDetailScreen.kt`、`CouiBrowseScreen.kt`、`CouiCreatorScreen.kt`、`CouiCreatorWorkScreen.kt`、`CouiFavoritesScreen.kt`、`CouiFeedPolicy.kt`、`CouiFeedPrefetch.kt`、`CouiForumScreen.kt`、`CouiHistoryScreen.kt`、`CouiHomeScreen.kt`、`CouiLibraryScreen.kt`、`CouiLoginScreen.kt`、`CouiMainScreen.kt`、`CouiMineScreen.kt`、`CouiNotificationsScreen.kt`、`CouiNovelDetailScreen.kt`、`CouiNovelListScreen.kt`、`CouiProfileScreen.kt`、`CouiSearchScreen.kt`、`CouiSettingsScreen.kt`、`CouiShelfScreen.kt`、`CouiTasksScreen.kt`、`CouiTrackingScreen.kt`、`CouiUpdateScreen.kt`、`CouiWeekScreen.kt`。
 - `coui/theme/`（1 个）：`CouiTheme.kt`。
 - `effect/`（2 个）：`RuntimeShaderCompat.kt`、`ShaderCapability.kt`。
 - `favorites/`（1 个）：`FavoriteScaffold.kt`。
-- `glass/`（15 个）：`BackdropSupport.kt`、`CombinedBackdrop.kt`、`DampedDragAnimation.kt`、`FloatingBottomBar.kt`、`FloatingBottomBarItems.kt`、`FloatingBottomBarLayers.kt`、`GlassFloatingActionBar.kt`、`GlassPullToRefresh.kt`、`GlassScaffold.kt`、`GlassSurface.kt`、`InnerShadow.kt`、`InteractiveHighlight.kt`、`Lens.kt`、`TopBarGlass.kt`、`Vibrancy.kt`。
+- `glass/`（13 个）：`BackdropSupport.kt`、`CombinedBackdrop.kt`、`DampedDragAnimation.kt`、`GlassBarTypes.kt`、`GlassFloatingActionBar.kt`、`GlassPullToRefresh.kt`、`GlassScaffold.kt`、`GlassSurface.kt`、`InnerShadow.kt`、`InteractiveHighlight.kt`、`Lens.kt`、`TopBarGlass.kt`、`Vibrancy.kt`。
 - `route/`（1 个）：`AppRouteScreens.kt`。
 - `week/`（1 个）：`WeekScaffold.kt`。
-- `ui/` 根级（12 个）：`BottomSpacing.kt`、`GlassCapsule.kt`、`GlassChipRow.kt`、`GlassSnackbar.kt`、`InlineCodePresentation.kt`、`MiuixDockedNavigationBar.kt`、`NotesViewport.kt`、`NovelChapterLogic.kt`、`ReaderSettingsSection.kt`、`ReaderSettingsState.kt`、`StatePersistence.kt`、`TabPagerState.kt`。
+- `ui/` 根级（13 个）：`BottomSpacing.kt`、`GlassCapsule.kt`、`GlassChipRow.kt`、`GlassSnackbar.kt`、`InlineCodePresentation.kt`、`MiuixDockedNavigationBar.kt`、`MiuixFloatingNavigationBar.kt`、`NotesViewport.kt`、`NovelChapterLogic.kt`、`ReaderSettingsSection.kt`、`ReaderSettingsState.kt`、`StatePersistence.kt`、`TabPagerState.kt`。
 
-按文件头注释，`glass/` 下 5 个文件移植自 pixez-flutter-MIUIX。光学与物理内核注明来自 Kyant0/AndroidLiquidGlass。涉及文件：`DampedDragAnimation.kt`、`FloatingBottomBar.kt`、`FloatingBottomBarItems.kt`、`FloatingBottomBarLayers.kt`、`InteractiveHighlight.kt`。
+按文件头注释，`glass/` 下 2 个文件移植自 pixez-flutter-MIUIX。光学与物理内核注明来自 Kyant0/AndroidLiquidGlass。涉及文件：`DampedDragAnimation.kt`、`InteractiveHighlight.kt`。
 
 测试源码另有 26 个文件保留同一标识头，按目录汇总如下。下表路径相对于 `app/src/test/kotlin/com/jm3/app/miuix/`。
 

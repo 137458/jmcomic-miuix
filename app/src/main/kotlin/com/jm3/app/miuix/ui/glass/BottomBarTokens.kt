@@ -75,9 +75,8 @@ private fun floatingTokens(
     ).dp,
 )
 
-// 「普通」档即原厂浮动底栏几何：条高 56dp、菜单项 48dp、图标 24dp、标签 10sp、
-// 横向 16dp 边距、底距 16dp（无系统手势条时再加 8dp）。库 NavigationBar 自算同一套数值，
-// 自绘分支必须与之对齐，否则 34 上换库实现时底栏会突然变高变窄。
+// 「普通」档与 Miuix 官方浮动容器保持同一条高：56dp、图标 24dp、标签 10sp。
+// 这些 token 仍供 ColorOS 的浮动降级分支使用；HyperOS 主框架直接走官方容器。
 // 净空 80dp = 条高 56 + 底距 16 + 呼吸 8，公式在 [bottomBarContentPaddingDp]，与库的「屏幕底 → 条顶」距离一致。
 private val StandardFloating = floatingTokens(
     size = BottomBarSize.STANDARD,
@@ -91,7 +90,7 @@ private val StandardFloating = floatingTokens(
 )
 
 // 「偏大」档与「普通」档必须拉开可感知的差距：16dp 条高、4dp 图标、3sp 字号。
-// 「偏大」档保持原样：它是有意放大的可选观感，不受原厂底栏几何约束；
+// HyperOS 适配层把该条高作为官方 NavigationBarItem 的最小高度；ColorOS 降级分支继续完整消费 token。
 // 净空 108dp = 条高 72 + 底距 24 + 呼吸 12，底距与呼吸按普通档 1.5 倍放大。
 private val GenerousFloating = floatingTokens(
     size = BottomBarSize.GENEROUS,

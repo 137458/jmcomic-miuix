@@ -19,11 +19,11 @@ class GlassTierTest {
         assertEquals(Solid, resolveGlassTier(hasBackdrop = false, shaderSupported = true))
         assertEquals(
             Solid,
-            resolveGlassTier(hasBackdrop = false, shaderSupported = true, requested = FloatingBottomBarMode.Blur),
+            resolveGlassTier(hasBackdrop = false, shaderSupported = true, requested = GlassSurfaceMode.Blur),
         )
         assertEquals(
             Solid,
-            resolveGlassTier(hasBackdrop = false, shaderSupported = false, requested = FloatingBottomBarMode.None),
+            resolveGlassTier(hasBackdrop = false, shaderSupported = false, requested = GlassSurfaceMode.None),
         )
     }
 
@@ -37,7 +37,7 @@ class GlassTierTest {
             resolveGlassTier(
                 hasBackdrop = true,
                 shaderSupported = false,
-                requested = FloatingBottomBarMode.LiquidGlass,
+                requested = GlassSurfaceMode.LiquidGlass,
             ),
         )
     }
@@ -57,12 +57,12 @@ class GlassTierTest {
     fun 模糊降级只要求采样源() {
         assertEquals(
             Blur,
-            resolveGlassTier(hasBackdrop = true, shaderSupported = false, requested = FloatingBottomBarMode.Blur),
+            resolveGlassTier(hasBackdrop = true, shaderSupported = false, requested = GlassSurfaceMode.Blur),
         )
         // 着色器可用也不把模糊升级成液态玻璃：调用方要的是模糊
         assertEquals(
             Blur,
-            resolveGlassTier(hasBackdrop = true, shaderSupported = true, requested = FloatingBottomBarMode.Blur),
+            resolveGlassTier(hasBackdrop = true, shaderSupported = true, requested = GlassSurfaceMode.Blur),
         )
     }
 
@@ -70,31 +70,31 @@ class GlassTierTest {
     fun 请求实色时不会被升级成玻璃() {
         assertEquals(
             Solid,
-            resolveGlassTier(hasBackdrop = true, shaderSupported = true, requested = FloatingBottomBarMode.None),
+            resolveGlassTier(hasBackdrop = true, shaderSupported = true, requested = GlassSurfaceMode.None),
         )
         assertEquals(
             Solid,
-            resolveGlassTier(hasBackdrop = true, shaderSupported = false, requested = FloatingBottomBarMode.None),
+            resolveGlassTier(hasBackdrop = true, shaderSupported = false, requested = GlassSurfaceMode.None),
         )
     }
 
     @Test
     fun 未指定形态时按能力默认成液态玻璃或模糊() {
         assertEquals(
-            FloatingBottomBarMode.LiquidGlass,
-            defaultFloatingBottomBarMode(hasBackdrop = true, shaderSupported = true),
+            GlassSurfaceMode.LiquidGlass,
+            defaultGlassSurfaceMode(hasBackdrop = true, shaderSupported = true),
         )
         assertEquals(
-            FloatingBottomBarMode.Blur,
-            defaultFloatingBottomBarMode(hasBackdrop = true, shaderSupported = false),
+            GlassSurfaceMode.Blur,
+            defaultGlassSurfaceMode(hasBackdrop = true, shaderSupported = false),
         )
         assertEquals(
-            FloatingBottomBarMode.Blur,
-            defaultFloatingBottomBarMode(hasBackdrop = false, shaderSupported = true),
+            GlassSurfaceMode.Blur,
+            defaultGlassSurfaceMode(hasBackdrop = false, shaderSupported = true),
         )
         assertEquals(
-            FloatingBottomBarMode.Blur,
-            defaultFloatingBottomBarMode(hasBackdrop = false, shaderSupported = false),
+            GlassSurfaceMode.Blur,
+            defaultGlassSurfaceMode(hasBackdrop = false, shaderSupported = false),
         )
     }
 

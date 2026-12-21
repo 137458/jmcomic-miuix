@@ -26,7 +26,7 @@ class GlassSkinTest {
             resolveGlassTier(
                 hasBackdrop = true,
                 shaderSupported = false,
-                requested = FloatingBottomBarMode.LiquidGlass,
+                requested = GlassSurfaceMode.LiquidGlass,
                 style = GlassStyle.Frosted,
             ),
         )
@@ -35,7 +35,7 @@ class GlassSkinTest {
             resolveGlassTier(
                 hasBackdrop = true,
                 shaderSupported = true,
-                requested = FloatingBottomBarMode.LiquidGlass,
+                requested = GlassSurfaceMode.LiquidGlass,
                 style = GlassStyle.Frosted,
             ),
         )

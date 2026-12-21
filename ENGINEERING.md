@@ -12,7 +12,7 @@
 ## 决策三问
 
 1. **分层归属**：能进 `:core` 的逻辑禁止写进 `:app`；能写成纯函数的判定禁止留在 Composable 内。`:core` 是纯 JVM 模块（`core/build.gradle.kts`），禁止引入 Android 类型。
-2. **可测路径**：判定、换算、状态机与编解码必须可测。现有 223 个测试类，其中 `:core` 82 个、`:app` 141 个。测不了说明分层有误，先拆层。
+2. **可测路径**：判定、换算、状态机与编解码必须可测。现有 224 个测试类，其中 `:core` 82 个、`:app` 142 个。测不了说明分层有误，先拆层。
 3. **红线冲击**：核对单一网关、单一状态真源、双皮肤组件隔离、阅读器手势优先级、Release 混淆与签名规则。
 
 ---
@@ -191,7 +191,7 @@
 4. **明文流量禁用**：`AndroidManifest.xml` 声明 `android:usesCleartextTraffic="false"`。应用内更新下载拒绝非 HTTPS 与 3xx 降级重定向（`UpdateDownloader.kt`）。`data_extraction_rules.xml` 经清单排除敏感 DataStore 备份迁移。
 5. **Release 混淆与压缩**：`release` 强制开启 `isMinifyEnabled` 与 `isShrinkResources`（`app/build.gradle.kts`），规则维护于 `app/proguard-rules.pro`。新增反射式依赖必须实测 Release 包。
 6. **签名安全边界**：Release 签名从 `local.properties` 读取四键（`app/build.gradle.kts`）。四键缺失时回退调试签名；四键齐全但 keystore 文件不存在时配置期直接抛 `GradleException`。密钥、口令与 Cookie 严禁入库。
-7. **Gradle 执行纪律**：Windows 固定用 `.gradlew.bat`，禁止传 `--offline`。同一工作树同时只允许一个 Gradle 构建进程，并行任务须串行化构建。
+7. **Gradle 执行纪律**：构建目标只有 Android；使用当前主机对应的 Gradle wrapper，禁止传 `--offline`。同一工作树同时只允许一个 Gradle 构建进程，并行任务须串行化构建。
 8. **AGP 联动开关**：`gradle.properties` 的 `android.builtInKotlin=false` 与 `android.newDsl=false` 在升级 AGP 或 KGP 时须成对检查。
 9. **仓库入库红线**：`.gitignore` 已忽略 `AGENTS.md`、`docs/`、`.scratch/`、`.screenshots/`、`.tools/`、`androidMain/`、`*.apk` 与 `local.properties`。内部调研、过程台账与本地工具产物严禁提交至 Git。
 
@@ -260,7 +260,7 @@
 - **能力门槛唯一**：运行时着色器可用性只问 `isRuntimeShaderSupported`（`ui/effect/ShaderCapability.kt`，带 `@ChecksSdkIntAtLeast`）。禁止 import `miuix` 库内同名函数，禁止另写 `SDK_INT` 判断。
 - 调用点收敛于以下位置：
     - `ui/effect/RuntimeShaderCompat.kt` 与 `ui/effect/BgEffectBackground.kt`。
-    - `ui/glass/BackdropSupport.kt`、`ui/glass/FloatingBottomBar.kt`。
+    - `ui/glass/BackdropSupport.kt`。
     - `ui/glass/GlassScaffold.kt`、`ui/glass/GlassSurface.kt`、`ui/glass/Lens.kt` 与 `ui/glass/InteractiveHighlight.kt`。
 - 需要展示「为什么不可用」时用查询形态 `ShaderCapability` 与 `resolveShaderCapability`，原因枚举为 `ShaderUnavailableReason`（`ShaderCapability.kt`）。
 - **顶栏玻璃计划唯一**：顶栏磨砂由 `GlassScaffold` 内部渐进模糊承担，不画 `glassSurface`。
@@ -298,8 +298,8 @@
 测试基线以 `build/test-results/**/TEST-*.xml` 为准：
 
 - **`:core`**：82 个测试类、791 个用例，位于 `core/src/test/kotlin/com/jm3/core/`。同目录另有不含 `@Test` 的共用替身 `FakeSessionAuth.kt`。
-- **`:app`**：141 个测试类、1,271 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
-- **合计**：223 个测试类、2,062 个用例，0 失败、0 跳过。223 个 `TEST-*.xml` 与实测用例总数逐一对齐。
+- **`:app`**：142 个测试类、1,273 个用例，位于 `app/src/test/kotlin/com/jm3/app/miuix/`。网关替身 `FakeGateway.kt` 在子目录 `data/` 下，不含 `@Test`。
+- **合计**：224 个测试类、2,064 个用例，0 失败、0 跳过。224 个 `TEST-*.xml` 与实测用例总数逐一对齐。
 
 双皮肤共享骨架测试的断言框架为 `kotlin.test`。其中 7 个类为构造 `mutableStateOf` 引入 Compose Runtime，不引入 Android 运行时：`TasksScaffoldTest`、`BrowseScaffoldTest`、`ForumScaffoldTest`、`LoginScaffoldTest`、`MineScaffoldTest`、`ProfileScaffoldTest` 与 `WeekScaffoldTest`。
 
@@ -375,7 +375,7 @@
 5. **阅读器图片强制走磁盘快照**：`telephoto` 分块超采样依赖 `FileImageSource` 的 `diskCacheKey`。禁止把内存 `okio.Buffer` 当常规路径返回，缓存键统一由 `ReaderKeyer.keyOf` 生成。
 6. **下载前台服务只管前台态与通知**：队列调度留在 `DownloadQueue`，生命周期决策由纯类 `ForegroundPolicy` 产出，防抖与拉起失败退避由 `ForegroundRunner` 驱动，不引入 `WorkManager`。
 7. **通知节流 300 ms 与配额退避**：常规进度按 300 ms 节流，终态立即刷新。`dataSync` 6 小时配额耗尽后暂停在途任务并保留可见通知，不做保活；系统拒绝拉起前台服务后按 5 s 退避重试一次。
-8. **许可证隔离**：只允许复制 `Apache-2.0`、`MIT` 或 `ISC` 源码并保留 SPDX 标注；`GPL-3.0` 与 `AGPL-3.0` 项目只采思路、自行重写。仓库主体为 `MIT`。`app/src/main/kotlin/com/jm3/app/miuix/ui/` 下 69 个文件带 `Apache-2.0` 头：`glass/` 15 个、`coui/` 37 个、`ui/` 直属 12 个、`effect/` 2 个、`route/` 1 个、`favorites/` 1 个、`week/` 1 个。`CouiIcons.kt` 带 `ISC` 头，`COUI-Kit` 按 `MPL-2.0` 依赖接入。明细见 `NOTICE`。
+8. **许可证隔离**：只允许复制 `Apache-2.0`、`MIT` 或 `ISC` 源码并保留 SPDX 标注；`GPL-3.0` 与 `AGPL-3.0` 项目只采思路、自行重写。仓库主体为 `MIT`。`app/src/main/kotlin/com/jm3/app/miuix/ui/` 下 69 个文件带 `Apache-2.0` 头：`glass/` 13 个、`coui/` 38 个、`ui/` 直属 13 个、`effect/` 2 个、`route/` 1 个、`favorites/` 1 个、`week/` 1 个。`CouiIcons.kt` 带 `ISC` 头，`COUI-Kit` 按 `MPL-2.0` 依赖接入。明细见 `NOTICE`。
 9. **提升型持续通知按 API 36.1 判定**：`setRequestPromotedOngoing` 只存在于 Android 16.1（API 36.1），隔离在内部辅助类中，先判 `SDK_INT >= 36` 再判 `SDK_INT_FULL >= BAKLAVA_1`（`DownloadNotifier.kt`），避免 Android 16.0 触发 `NoSuchMethodError`。
 10. **共享元素用自绘覆盖层**：`miuix-nav 0.9.5-rc02` 的转场没有 `AnimatedVisibilityScope`，故用 `onGloballyPositioned` 登记起止矩形，并在 `AlbumHeroOverlay` 插值绘制，取缩略图地址与 `crossfade(false)`。拿不到起止矩形时退化为普通转场。
 11. **静默重登连续失败 3 次清凭据**：`AccountManager` 持久化 `renewFailureCount`，连续 3 次失败后清除已存加密凭据，避免每次冷启动重复无效登录；任一次成功立即归零，兼容短暂断网。
@@ -421,7 +421,7 @@
 3. **放大边缘翻页暂不做跟手拖拽**：跟手拖拽需重构 `HorizontalPager` 滚动源，改动面大于收益，维持松手判定后弹性翻页（`reader/ReaderEdgeDrag.kt`）。
 4. **运行验证缺口**：
     - 已真机验证：小米 15（`targetSdk 36`）上的阅读器缩放与边缘翻页、双击整屏缩放覆盖层、`dataSync` 前台服务与进度通知（含提升型分支）。
-    - 未真机验证：全仓主要靠编译、223 个测试类（2,062 个用例）的 JVM 单测与 Release 打包（R8 + `lintVital`）把关。待补测项：
+    - 未真机验证：全仓主要靠编译、224 个测试类（2,064 个用例）的 JVM 单测与 Release 打包（R8 + `lintVital`）把关。待补测项：
         - 共享元素飞行轨迹与返回落点、封面骨架下沉后的转场观感。
         - 切换标签后的滚动状态保存、`onTimeout` 6 小时超时回调（`DownloadService.kt`）。
         - 窄屏与多折叠窗口下的双栏与列表边界。

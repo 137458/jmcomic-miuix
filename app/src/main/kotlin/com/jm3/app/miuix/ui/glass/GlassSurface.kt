@@ -25,10 +25,8 @@ import top.yukonga.miuix.kmp.material.edgeStroke
  * 玻璃表面的角色：决定「理想形态」——磨砂半径、折射带、边缘高光、底衬不透明度、采样余量，
  * 不决定降级；降级只由 [GlassTier] 决定。
  *
- * 新增表面时先在这里选角色，不要另抄一套光学链路。手写链路只剩两处，都在底栏：
- * - BottomBarActiveTabsLayer：不画可见像素，只供 tabsBackdrop 录制选中态内容；
- * - BottomBarIndicatorLayer：透镜高度/强度（10dp/14dp）、高光与内阴影都随按下进度连续变化，
- *   角色表只描述静态形态，收不住这组参数，因此仍手写。
+ * 新增表面时先在这里选角色，不要另抄一套光学链路。交互表面统一复用角色表、边缘高光与
+ * 降级矩阵；主导航容器本身由 Miuix 官方组件负责渲染。
  *
  * [TopAppBar] 的磨砂由渐进模糊承担（GlassScaffold.kt 的 topBarProgressiveBlur），
  * 这里只提供「是否采样」与实色兜底不透明度。
@@ -231,7 +229,7 @@ internal fun resolveGlassSurface(role: GlassRole, tier: GlassTier, style: GlassS
  * @param tint 底衬色：传不透明色即可，不透明度由角色的计划决定
  * @param liquidScrimAlpha 只覆盖液态玻璃档的底衬不透明度；同角色有多种强调程度时用它
  *   （如页签胶囊选中 0.92、未选中 0.55），其余档位不受影响
- * @param highlight 边缘高光提供者。刻意传 lambda 而非值：底栏按压高光逐帧变化，
+ * @param highlight 边缘高光提供者。刻意传 lambda 而非值：交互表面按压高光逐帧变化，
  *   在绘制阶段读 State 才能避免每帧重组
  * @param borderColor 实色兜底的描边色，仅在角色要求描边且为实色档时生效
  */
@@ -241,7 +239,7 @@ internal fun Modifier.glassSurface(
     role: GlassRole,
     tint: Color,
     shape: Shape,
-    requested: FloatingBottomBarMode = FloatingBottomBarMode.LiquidGlass,
+    requested: GlassSurfaceMode = GlassSurfaceMode.LiquidGlass,
     tier: GlassTier? = null,
     liquidScrimAlpha: Float? = null,
     highlight: (() -> EdgeStroke?)? = { glassEdgeHighlight },
