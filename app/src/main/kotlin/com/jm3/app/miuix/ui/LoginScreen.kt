@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jm3.app.miuix.ui.components.BackButton
+import com.jm3.app.miuix.ui.components.MiuixPasswordOutputTransformation
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
 import com.jm3.app.miuix.ui.login.LOGIN_BUSY_LABEL
@@ -31,6 +33,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun LoginScreen(account: AccountManager, onBack: () -> Unit) {
     val skin = LocalSkin.current
     val login = rememberLoginScaffoldState(account, onBack)
+    val usernameEditor = rememberSyncedMiuixTextFieldState(
+        value = login.username,
+        onValueChange = { login.username = it },
+    )
+    val passwordEditor = rememberSyncedMiuixTextFieldState(
+        value = login.password,
+        onValueChange = { login.password = it },
+        saveable = false,
+    )
 
     GlassScaffold(
         topBar = {
@@ -56,18 +67,16 @@ fun LoginScreen(account: AccountManager, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     TextField(
-                        value = login.username,
-                        onValueChange = { login.username = it },
+                        state = usernameEditor,
                         label = "用户名",
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextField(
-                        value = login.password,
-                        onValueChange = { login.password = it },
+                        state = passwordEditor,
                         label = "密码",
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = MiuixPasswordOutputTransformation,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     login.error?.let { message ->
@@ -79,7 +88,11 @@ fun LoginScreen(account: AccountManager, onBack: () -> Unit) {
                     }
                     // 主操作使用 Miuix 主色按钮，与设置页的次级 TextButton 区分层级。
                     Button(
-                        onClick = { login.submit() },
+                        onClick = {
+                            login.username = usernameEditor.text.toString()
+                            login.password = passwordEditor.text.toString()
+                            login.submit()
+                        },
                         enabled = !login.busy,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),

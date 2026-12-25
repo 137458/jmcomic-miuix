@@ -215,12 +215,13 @@
 - COUI 侧复用 `CouiAppComponents.kt` 的 `CouiAppScaffold` 与 `Modifier.couiPressable`，以及 `CouiLoadingStates.kt` 的 `CouiLoadingGroup`、`CouiEmptyGroup`、`CouiErrorGroup` 与 `CouiLoadMoreFooter`。
 - COUI 页面由 `CouiAppScaffold` 统一留出底栏净空，默认值取自 `couiPageExtraBottomDp`（`ui/coui/component/CouiScreenScaffold.kt`）。禁止页面硬编码底部占位高度。
 - COUI 输入不再手拼 `BasicTextField`：单行输入弹窗用 `com.itos.coui.dialog.InputDialog`（`state` 走 `rememberTextFieldState`），页内胶囊/搜索与分组输入行用 `com.itos.coui.textfield.TextField`，弹窗内与页内多行输入用 `com.itos.coui.textfield.UnderlinedTextField`；新接入处把长度上限与输入过滤放进 `inputTransformation`，不再在 `onValueChange` 里裁剪。
+- HyperOS 的 Miuix 文本框统一使用 state-based `TextField`；`rememberSyncedMiuixTextFieldState` 在编辑器与页面状态之间同步，密码编辑器不得保存到进程状态。评论、发帖与回复使用 `InputTransformation` 限长，不在 `onValueChange` 中裁剪。
 - 底部净空只有一处推导 `ui/BottomSpacing.kt`：`bottomBarContentPaddingDp` 按条高与形态算出（`DOCKED` 退回条高，`FLOATING` 另加底距与呼吸）。`ui/glass/BottomBarTokens.kt` 直接调用，不写字面量。
 - 其余净空函数同处定义：`couiPageExtraBottomDp`（只认 `hasFab` 与 `imeOccupiesPage` 两个开关）、`couiHomeExtraBottomDp`、`glassHomeExtraBottomDp` 与 `creatorWorkExtraBottomDp`。旧的 `ui/BottomClearance.kt` 与其测试已整体删除，禁止再引入第二套净空公式。
 - 跨屏交互件同类收口：复制文本统一走 `copyTextToClipboard`（`ui/ClipboardActions.kt`，调用点 `ui/album/AlbumDetailScaffold.kt`、`ui/coui/page/CouiUpdateScreen.kt`），成败文案由 `clipboardCopyMessage` 按 `writeClipboardText` 的真实结果给出。禁止各屏先弹成功再写。
 - 资料页草稿与脏键集合收进 `ProfileDraftState`（`ui/ProfileDraftState.kt`）与 `ProfileDraftStateSaver`，由 `ui/profile/ProfileScaffold.kt` 的共享骨架持有一份。
 - 两皮肤各自的 `ProfileScreen` 与 `CouiProfileScreen` 只调 `rememberProfileScaffoldState`（`ui/ProfileScreen.kt`、`ui/coui/page/CouiProfileScreen.kt`）。
-- Miuix `0.9.5-rc02` 实测基线：`CardDefaults.InsideMargin` 默认为 0 dp，弹窗水平内边距为 24 dp，调用方勿叠加重复水平边距。圆角裁切与描边优先用 `squircleClip`、`squircleBorder` 与 `squircleSurface`；玻璃高光与传感器倾斜从 `miuix-material` 的 `EdgeStroke`、`Modifier.edgeStroke` 与 `rememberDeviceTilt` 取用。
+- 本地 Miuix `0.9.5-rc06` AAR 核对：`CardDefaults.InsideMargin` 默认为 0 dp，`DialogDefaults.insideMargin` 为 24 dp，调用方勿叠加重复水平边距。圆角裁切与描边优先用 `squircleClip`、`squircleBorder` 与 `squircleSurface`；玻璃高光与传感器倾斜从 `miuix-material` 的 `EdgeStroke`、`Modifier.edgeStroke` 与 `rememberDeviceTilt` 取用。
 
 ### 5.3 阅读器手势与解码管线
 

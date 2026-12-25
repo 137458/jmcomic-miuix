@@ -24,6 +24,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -63,11 +64,13 @@ import com.jm3.app.miuix.ui.components.EmptyState
 import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.MinTouchTarget
+import com.jm3.app.miuix.ui.components.MiuixCommentInputTransformation
 import com.jm3.app.miuix.ui.components.SectionHorizontalPadding
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.largeScreenTitleStyle
 import com.jm3.app.miuix.ui.components.pressScale
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.favorites.FAVORITE_FOLDER_ALL_DETAIL_NAME
 import com.jm3.app.miuix.ui.favorites.favoriteFolderDisplayName
 import com.jm3.app.miuix.ui.favorites.favoriteFolderOptions
@@ -980,6 +983,7 @@ internal fun CommentComposer(
     onSend: () -> Unit,
 ) {
     val skin = LocalSkin.current
+    val editor = rememberSyncedMiuixTextFieldState(value = text, onValueChange = onTextChange)
     Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(horizontal = SectionHorizontalPadding, vertical = 6.dp)) {
         if (!loggedIn) {
             BasicComponent(
@@ -990,11 +994,10 @@ internal fun CommentComposer(
         } else {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                 TextField(
-                    value = text,
-                    onValueChange = onTextChange,
+                    state = editor,
+                    inputTransformation = MiuixCommentInputTransformation,
                     label = "写下你的评论（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
-                    minLines = 2,
-                    maxLines = 5,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1009,8 +1012,11 @@ internal fun CommentComposer(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Button(
-                        onClick = onSend,
-                        enabled = !busy && text.isNotBlank(),
+                        onClick = {
+                            onTextChange(editor.text.toString())
+                            onSend()
+                        },
+                        enabled = !busy && editor.text.isNotBlank(),
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
                         Text(text = if (busy) "发表中…" else "发表")

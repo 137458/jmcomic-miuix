@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,12 +56,14 @@ import com.jm3.app.miuix.ui.components.EmptyState
 import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.LoadingScreen
+import com.jm3.app.miuix.ui.components.MiuixCommentInputTransformation
 import com.jm3.app.miuix.ui.components.MinTouchTarget
 import com.jm3.app.miuix.ui.components.SectionTextStartPadding
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.largeScreenTitleStyle
 import com.jm3.app.miuix.ui.components.overlayMaxHeight
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.glass.CollapsibleSearchAction
 import com.jm3.app.miuix.ui.glass.CollapsibleSearchBar
 import com.jm3.app.miuix.ui.glass.GlassPullToRefresh
@@ -1392,8 +1395,13 @@ private fun NovelCommentsPanel(
 
     LaunchedEffect(novelId) { load(1, replace = true, showLoading = true) }
 
-    fun send() {
-        val text = draft.trim()
+    val commentEditor = rememberSyncedMiuixTextFieldState(
+        value = draft,
+        onValueChange = { draft = it },
+    )
+
+    fun send(rawText: String) {
+        val text = rawText.trim()
         if (text.isEmpty() || sending) return
         if (user == null) {
             onOpenLogin()
@@ -1472,11 +1480,10 @@ private fun NovelCommentsPanel(
         Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                 TextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(COMMENT_REPLY_MAX_LENGTH) },
+                    state = commentEditor,
+                    inputTransformation = MiuixCommentInputTransformation,
                     label = if (user == null) "登录后参与评论" else "写下你的评论",
-                    minLines = 2,
-                    maxLines = 4,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 4),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1491,8 +1498,8 @@ private fun NovelCommentsPanel(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Button(
-                        onClick = ::send,
-                        enabled = !sending && draft.isNotBlank(),
+                        onClick = { send(commentEditor.text.toString()) },
+                        enabled = !sending && commentEditor.text.isNotBlank(),
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
                         Text(text = if (sending) "发布中…" else "发布")

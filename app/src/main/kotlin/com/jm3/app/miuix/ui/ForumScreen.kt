@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,10 +40,12 @@ import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.LoadMoreOnScroll
 import com.jm3.app.miuix.ui.components.LoadingScreen
+import com.jm3.app.miuix.ui.components.MiuixCommentInputTransformation
 import com.jm3.app.miuix.ui.components.PagerBar
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.pressScale
 import com.jm3.app.miuix.ui.components.rememberSelectionHaptic
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.forum.FORUM_LOAD_FAILED
 import com.jm3.app.miuix.ui.forum.FORUM_RULES_HINT
 import com.jm3.app.miuix.ui.forum.FORUM_RULES_TEXT
@@ -525,6 +528,7 @@ private fun ForumComposeSheet(
 ) {
     val skin = LocalSkin.current
     var text by rememberSavedDialogDraft(isOpen = show, targetKey = null)
+    val editor = rememberSyncedMiuixTextFieldState(value = text, onValueChange = { text = it })
     OverlayBottomSheet(
         show = show,
         title = "发布新帖",
@@ -534,11 +538,10 @@ private fun ForumComposeSheet(
         Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                 TextField(
-                    value = text,
-                    onValueChange = { text = it.take(COMMENT_REPLY_MAX_LENGTH) },
+                    state = editor,
+                    inputTransformation = MiuixCommentInputTransformation,
                     label = "说点什么（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
-                    minLines = 3,
-                    maxLines = 6,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -553,8 +556,8 @@ private fun ForumComposeSheet(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Button(
-                        onClick = { onSend(text.trim()) },
-                        enabled = !busy && text.isNotBlank(),
+                        onClick = { onSend(editor.text.toString().trim()) },
+                        enabled = !busy && editor.text.isNotBlank(),
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
                         Text(text = if (busy) "发布中…" else "发布")

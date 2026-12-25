@@ -5,6 +5,7 @@ package com.jm3.app.miuix.ui.components
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ fun CommentReplySheet(
 ) {
     val skin = LocalSkin.current
     var text by rememberSavedDialogDraft(isOpen = show, targetKey = targetAuthor)
+    val editor = rememberSyncedMiuixTextFieldState(value = text, onValueChange = { text = it })
     OverlayBottomSheet(
         show = show,
         title = targetAuthor?.let { "回复 $it" } ?: "回复",
@@ -59,11 +61,10 @@ fun CommentReplySheet(
         Card(cornerRadius = skin.shapes.cardCorner, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                 TextField(
-                    value = text,
-                    onValueChange = { text = it.take(COMMENT_REPLY_MAX_LENGTH) },
+                    state = editor,
+                    inputTransformation = MiuixCommentInputTransformation,
                     label = "写下你的回复（最多 $COMMENT_REPLY_MAX_LENGTH 字）",
-                    minLines = 2,
-                    maxLines = 4,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 4),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -78,8 +79,8 @@ fun CommentReplySheet(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Button(
-                        onClick = { onSend(text.trim()) },
-                        enabled = !busy && text.isNotBlank(),
+                        onClick = { onSend(editor.text.toString().trim()) },
+                        enabled = !busy && editor.text.isNotBlank(),
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
                         Text(text = if (busy) "发送中…" else "发送")

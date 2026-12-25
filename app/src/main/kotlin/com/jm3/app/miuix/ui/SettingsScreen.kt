@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +23,7 @@ import com.jm3.app.miuix.ui.components.BackButton
 import com.jm3.app.miuix.ui.components.DialogActionRow
 import com.jm3.app.miuix.ui.components.SectionHorizontalPadding
 import com.jm3.app.miuix.ui.components.overlayDialogMaxWidth
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
 import com.jm3.app.miuix.ui.glass.TopBarContentSpacer
@@ -404,13 +406,15 @@ internal fun SettingsScreen(
             summary = SettingsSections.customDomainsSummary,
             onDismissRequest = scaffold::closeCustomDomainsEditor,
         ) {
-            TextField(
+            val domainsEditor = rememberSyncedMiuixTextFieldState(
                 value = scaffold.domainsInput.value,
                 onValueChange = { scaffold.domainsInput.value = it },
+            )
+            TextField(
+                state = domainsEditor,
                 label = SettingsSections.customDomainsPlaceholder,
                 enabled = !scaffold.applying.value,
-                minLines = 3,
-                maxLines = 6,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
             DialogActionRow(
@@ -419,7 +423,10 @@ internal fun SettingsScreen(
                 secondaryEnabled = !scaffold.applying.value,
                 secondaryText = SettingsSections.customDomainsCancel,
                 onSecondary = scaffold::closeCustomDomainsEditor,
-                onPrimary = scaffold::saveCustomDomains,
+                onPrimary = {
+                    scaffold.domainsInput.value = domainsEditor.text.toString()
+                    scaffold.saveCustomDomains()
+                },
             )
         }
 

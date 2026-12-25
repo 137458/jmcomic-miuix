@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +36,7 @@ import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadMoreFooter
 import com.jm3.app.miuix.ui.components.LoadMoreOnScroll
 import com.jm3.app.miuix.ui.components.LoadingScreen
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.components.PagerBar
 import com.jm3.app.miuix.ui.components.TrackedLazyColumn
 import com.jm3.app.miuix.ui.components.overlayDialogMaxWidth
@@ -412,6 +414,10 @@ internal fun FavoritesScreen(
         }
 
         val folderOps = state.folderOps
+        val folderNameEditor = rememberSyncedMiuixTextFieldState(
+            value = folderOps.nameInput,
+            onValueChange = state::setFolderName,
+        )
         OverlayDialog(
             show = folderOps.dialogVisible,
             maxWidth = overlayDialogMaxWidth(),
@@ -422,9 +428,9 @@ internal fun FavoritesScreen(
             // 输入框与按钮都落在弹窗自带的内边距里，不再重复加水平 padding
             Column(modifier = Modifier.fillMaxWidth()) {
                 TextField(
-                    value = folderOps.nameInput,
-                    onValueChange = state::setFolderName,
+                    state = folderNameEditor,
                     label = FAVORITE_FOLDER_NAME_LABEL,
+                    lineLimits = TextFieldLineLimits.MultiLine(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 folderOps.errorMessage?.let { message ->
@@ -440,7 +446,10 @@ internal fun FavoritesScreen(
                 primaryText = folderOps.confirmLabel,
                 primaryEnabled = !folderOps.busy,
                 onSecondary = { state.dismissFolderDialogs() },
-                onPrimary = { state.submitFolderDialog() },
+                onPrimary = {
+                    state.setFolderName(folderNameEditor.text.toString())
+                    state.submitFolderDialog()
+                },
             )
         }
 
@@ -518,6 +527,10 @@ internal fun FavoritesScreen(
 
         // 添加标签
         val tagOps = state.tagOps
+        val tagNameEditor = rememberSyncedMiuixTextFieldState(
+            value = tagOps.input,
+            onValueChange = state::setTagInput,
+        )
         OverlayDialog(
             show = tagOps.addVisible,
             maxWidth = overlayDialogMaxWidth(),
@@ -528,9 +541,9 @@ internal fun FavoritesScreen(
             // 水平内边距由弹窗自带，这里只补垂直间距，避免左右变成 48dp
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 TextField(
-                    value = tagOps.input,
-                    onValueChange = state::setTagInput,
+                    state = tagNameEditor,
                     label = FAVORITE_TAG_NAME_LABEL,
+                    lineLimits = TextFieldLineLimits.MultiLine(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 tagOps.errorMessage?.let { message ->
@@ -544,7 +557,10 @@ internal fun FavoritesScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 TextButton(
                     text = FAVORITE_ADD_CONFIRM,
-                    onClick = state::submitTag,
+                    onClick = {
+                        state.setTagInput(tagNameEditor.text.toString())
+                        state.submitTag()
+                    },
                     enabled = !tagOps.busy,
                     modifier = Modifier.fillMaxWidth(),
                 )

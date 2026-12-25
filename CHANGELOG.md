@@ -4,6 +4,7 @@
 
 ### 优化
 
+- HyperOS 全部 Miuix 文本框迁移到 state-based 输入；评论、发帖与回复使用原生长度转换，超长插入时保留未选中的尾部文本与光标位置，密码编辑状态不写入进程保存状态。
 - 主导航改用 Miuix 官方 `FloatingNavigationBar`，移除旧的自研液态玻璃底栏渲染链；书架与签到进度统一复用 COUI 原生进度组件，评论内联输入统一使用 `TextFieldState` 与 `InputTransformation`。
 - 收敛为 Android-only 产品边界：移除无生产引用的桌面/旧底栏实现，保留 `:core` JVM 领域模块作为 Android 业务内核与单元测试基础。
 - 将 HyperOS 组件库 Miuix 升级至 0.9.5-rc06，将 ColorOS 组件库 COUI-Kit 升级至 17.0.2-alpha2。

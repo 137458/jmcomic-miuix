@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import com.jm3.app.miuix.ui.components.BackButton
 import com.jm3.app.miuix.ui.components.ErrorScreen
 import com.jm3.app.miuix.ui.components.LoadingScreen
 import com.jm3.app.miuix.ui.components.SectionHorizontalPadding
+import com.jm3.app.miuix.ui.components.rememberSyncedMiuixTextFieldState
 import com.jm3.app.miuix.ui.glass.GlassScaffold
 import com.jm3.app.miuix.ui.glass.GlassTopAppBar
 import com.jm3.app.miuix.ui.profile.ProfileSelector
@@ -206,17 +208,22 @@ private fun FieldInput(
     label: String,
     multiline: Boolean = false,
 ) {
+    val editor = rememberSyncedMiuixTextFieldState(
+        value = fields[key].orEmpty(),
+        onValueChange = { fields[key] = it },
+    )
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         TextField(
-            value = fields[key].orEmpty(),
-            onValueChange = { fields[key] = it },
+            state = editor,
             label = label,
-            singleLine = !multiline,
-            minLines = if (multiline) 3 else 1,
-            maxLines = if (multiline) 5 else 1,
+            lineLimits = if (multiline) {
+                TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 5)
+            } else {
+                TextFieldLineLimits.SingleLine
+            },
             modifier = Modifier.fillMaxWidth(),
         )
     }
